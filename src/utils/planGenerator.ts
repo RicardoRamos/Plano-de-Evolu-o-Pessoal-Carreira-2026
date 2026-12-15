@@ -1,6 +1,7 @@
 import {
   uid,
   type Action5W2H,
+  type AppMode,
   type StrategyState,
   type SwotItem,
   type SwotQuadrant,
@@ -8,6 +9,7 @@ import {
 
 export interface GeneratePlanOptions {
   projectName: string;
+  mode?: AppMode;
   swot: StrategyState['swot'];
   targetItem?: {
     quadrant: SwotQuadrant;
@@ -51,6 +53,11 @@ export async function generatePlanFromSwot(
   };
 
   if (!response.ok) {
+    if (!data.error && (response.status === 504 || response.status === 502 || response.status === 408)) {
+      throw new Error(
+        'A geração demorou mais do que o esperado. Tente novamente em instantes.'
+      );
+    }
     throw new Error(
       data.error || 'Não foi possível gerar o plano de ação automaticamente.'
     );

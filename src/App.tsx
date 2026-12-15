@@ -574,6 +574,7 @@ export default function App() {
     try {
       const generated = await generatePlanFromSwot({
         projectName: state.projectName,
+        mode: targetMode,
         swot: swotSnapshot,
         targetItem: { quadrant, item },
         existingActionTitles: existingTitles,
@@ -615,6 +616,7 @@ export default function App() {
 
       const generated = await generatePlanFromSwot({
         projectName: state.projectName,
+        mode: targetMode,
         swot: targetSwot,
         existingActionTitles: mode === 'missing' ? state.actions.map((a) => a.what) : [],
       });
