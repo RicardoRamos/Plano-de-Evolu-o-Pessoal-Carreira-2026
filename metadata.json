@@ -1,0 +1,8 @@
+{
+  "name": "Remix Matriz Interativa: SWOT + 5W2H + PDCA",
+  "description": "Plataforma interativa de planejamento estratégico integrando Matriz SWOT, Plano de Ação 5W2H, Ciclo PDCA, gráficos em tempo real e exportação para Excel, CSV, Markdown e PDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

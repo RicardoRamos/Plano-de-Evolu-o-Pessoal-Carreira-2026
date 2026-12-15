@@ -1,0 +1,298 @@
+import type { StrategyState } from '../types/strategy';
+
+export function getExampleData(): StrategyState {
+  return {
+    projectName: 'Otimização de Atendimento e Vendas Digitais',
+    swot: {
+      strengths: [
+        {
+          id: 's1',
+          text: 'Alta taxa de conversão quando o cliente chega à reunião',
+          impact: 'Alto',
+        },
+        {
+          id: 's2',
+          text: 'Equipe comercial bem avaliada e com domínio técnico do produto',
+          impact: 'Médio',
+        },
+      ],
+      weaknesses: [
+        {
+          id: 'w1',
+          text: 'Tempo médio de resposta no WhatsApp acima de 2h',
+          impact: 'Alto',
+        },
+        {
+          id: 'w2',
+          text: 'Falta de follow-up estruturado após envio de proposta',
+          impact: 'Alto',
+        },
+      ],
+      opportunities: [
+        {
+          id: 'o1',
+          text: 'Alta procura por agendamentos fora do horário comercial',
+          impact: 'Alto',
+        },
+        {
+          id: 'o2',
+          text: 'Ferramentas acessíveis de automação e CRM integrado',
+          impact: 'Médio',
+        },
+      ],
+      threats: [
+        {
+          id: 't1',
+          text: 'Concorrentes com resposta imediata via automação 24h',
+          impact: 'Alto',
+        },
+        {
+          id: 't2',
+          text: 'Aumento do custo por clique (CPC) em anúncios pagos',
+          impact: 'Médio',
+        },
+      ],
+    },
+    actions: [
+      {
+        id: 'a1',
+        swotId: 'w1',
+        swotType: 'weaknesses',
+        what: 'Implantar triagem automática e respostas rápidas no WhatsApp',
+        why: 'Reduzir tempo de primeira resposta para menos de 2 minutos',
+        where: 'WhatsApp Business API',
+        when: '2026-12-22',
+        who: 'Ana Paula (Comercial)',
+        how: 'Configurar fluxo de 2 perguntas de qualificação e envio de link de agenda.',
+        howMuch: 450,
+        status: 'Concluído',
+        phase: 'Act',
+        cycle: 1,
+        kpiTarget: '< 2 min de 1ª resposta',
+        kpiActual: '1 min 15s (meta batida)',
+        checkNotes: 'Redução de 92% no tempo de espera. Taxa de agendamento subiu 28%.',
+        actNotes: 'Fluxo padronizado no manual da equipe e replicado para o Instagram Direct.',
+        history: [],
+      },
+      {
+        id: 'a2',
+        swotId: 'o1',
+        swotType: 'opportunities',
+        what: 'Ativar campanha de anúncios focada em agendamento noturno',
+        why: 'Gerar 45 novos agendamentos mensais entre 18h e 23h',
+        where: 'Meta Ads → WhatsApp',
+        when: '2026-12-28',
+        who: 'Lucas (Tráfego Pago)',
+        how: 'Criar 3 criativos em vídeo destacando agendamento imediato 24h.',
+        howMuch: 1800,
+        status: 'Em andamento',
+        phase: 'Check',
+        cycle: 1,
+        kpiTarget: '45 agendamentos/mês',
+        kpiActual: '31 agendamentos em 18 dias',
+        checkNotes: 'Custo por lead está 15% abaixo da meta, mas 20% não comparecem à reunião.',
+        actNotes: 'Adicionar lembrete automático 2 horas antes da reunião.',
+        history: [],
+      },
+      {
+        id: 'a3',
+        swotId: 'w2',
+        swotType: 'weaknesses',
+        what: 'Criar cadência automática de follow-up no CRM (D+1, D+3, D+7)',
+        why: 'Recuperar 18% das propostas comerciais paradas',
+        where: 'CRM Pipedrive + WhatsApp',
+        when: '2026-12-10',
+        who: 'Rafael (SDR)',
+        how: 'Escrever 4 modelos de mensagens consultivas e ativar alertas no funil.',
+        howMuch: 320,
+        status: 'Atrasado',
+        phase: 'Do',
+        cycle: 1,
+        kpiTarget: '18% de recuperação',
+        kpiActual: 'Em configuração (60%)',
+        checkNotes: 'Atraso devido à integração pendente com o webhook do WhatsApp.',
+        actNotes: '',
+        history: [],
+      },
+      {
+        id: 'a4',
+        swotId: 's1',
+        swotType: 'strengths',
+        what: 'Gravar vídeo de demonstração pré-reunião para qualificar leads',
+        why: 'Aumentar taxa de conversão em reunião de 35% para 45%',
+        where: 'YouTube (não listado) + Página de Obrigado',
+        when: '2027-01-08',
+        who: 'Mariana (Marketing)',
+        how: 'Roteirizar vídeo de 3 minutos respondendo objeções de preço e prazo.',
+        howMuch: 950,
+        status: 'Em andamento',
+        phase: 'Do',
+        cycle: 1,
+        kpiTarget: '45% de conversão',
+        kpiActual: 'Roteiro aprovado',
+        checkNotes: '',
+        actNotes: '',
+        history: [],
+      },
+      {
+        id: 'a5',
+        swotId: 't2',
+        swotType: 'threats',
+        what: 'Estruturar programa de indicação de clientes ativos',
+        why: 'Reduzir dependência de mídia paga gerando 15 leads orgânicos/mês',
+        where: 'Base de Clientes (E-mail e WhatsApp)',
+        when: '2027-01-15',
+        who: 'Carla (Sucesso do Cliente)',
+        how: 'Oferecer bônus de consultoria para cada indicação convertida.',
+        howMuch: 600,
+        status: 'Não iniciado',
+        phase: 'Plan',
+        cycle: 1,
+        kpiTarget: '15 indicações/mês',
+        kpiActual: 'Aguardando início',
+        checkNotes: '',
+        actNotes: '',
+        history: [],
+      },
+    ],
+  };
+}
+
+export function getEmptyState(): StrategyState {
+  return {
+    projectName: 'Meu Novo Projeto',
+    swot: {
+      strengths: [],
+      weaknesses: [],
+      opportunities: [],
+      threats: [],
+    },
+    actions: [],
+  };
+}
+
+export function getPersonalExampleData(): StrategyState {
+  return {
+    projectName: 'Plano de Evolução Pessoal & Carreira 2026',
+    swot: {
+      strengths: [
+        {
+          id: 'ps1',
+          text: 'Alta capacidade de aprender rápido e estruturar soluções práticas sob pressão',
+          impact: 'Alto',
+        },
+        {
+          id: 'ps2',
+          text: 'Boa comunicação interpessoal e facilidade para construir confiança com pares',
+          impact: 'Médio',
+        },
+      ],
+      weaknesses: [
+        {
+          id: 'pw1',
+          text: 'Dificuldade de dizer não a demandas urgentes que consomem blocos de foco profundo',
+          impact: 'Alto',
+        },
+        {
+          id: 'pw2',
+          text: 'Oscilação de constância em hábitos de saúde e revisão semanal de metas',
+          impact: 'Médio',
+        },
+      ],
+      opportunities: [
+        {
+          id: 'po1',
+          text: 'Assumir protagonismo em projetos estratégicos de alta visibilidade neste trimestre',
+          impact: 'Alto',
+        },
+        {
+          id: 'po2',
+          text: 'Aplicar ferramentas digitais para automatizar tarefas operacionais repetitivas',
+          impact: 'Médio',
+        },
+      ],
+      threats: [
+        {
+          id: 'pt1',
+          text: 'Sobrecarga mental por excesso de frentes paralelas sem pausas de recuperação',
+          impact: 'Alto',
+        },
+      ],
+    },
+    actions: [
+      {
+        id: 'pa1',
+        swotId: 'pw1',
+        swotType: 'weaknesses',
+        what: 'Bloquear 2 horas de foco profundo toda manhã (08h30–10h30) sem notificações',
+        why: 'Proteger energia cognitiva para entregas estratégicas de alto impacto',
+        where: 'Agenda pessoal / Home office',
+        when: '2026-12-30',
+        who: 'Eu mesmo',
+        how: 'Silenciar alertas, definir 1 prioridade única na noite anterior e fechar abas paralelas.',
+        howMuch: 0,
+        status: 'Em andamento',
+        phase: 'Do',
+        cycle: 1,
+        kpiTarget: '4 manhãs/semana com bloco concluído',
+        kpiActual: '3 de 5 manhãs cumpridas',
+        checkNotes: 'Blocos de terça e quinta tiveram interrupções de reuniões não filtradas.',
+        actNotes: 'Mover alinhamentos operacionais para o período da tarde.',
+        history: [],
+      },
+      {
+        id: 'pa2',
+        swotId: 'po1',
+        swotType: 'opportunities',
+        what: 'Estruturar portfólio de entregas e resultados do trimestre para apresentação de liderança',
+        why: 'Dar visibilidade concreta ao impacto gerado e preparar próximo salto de carreira',
+        where: 'Documento de carreira + 1:1 mensal',
+        when: '2027-01-15',
+        who: 'Eu mesmo',
+        how: 'Registrar semanalmente 3 entregas-chave com métricas de antes e depois.',
+        howMuch: 0,
+        status: 'Não iniciado',
+        phase: 'Plan',
+        cycle: 1,
+        kpiTarget: '1 resumo executivo atualizado por mês',
+        kpiActual: 'Estrutura inicial definida',
+        checkNotes: '',
+        actNotes: '',
+        history: [],
+      },
+      {
+        id: 'pa3',
+        swotId: 'pw2',
+        swotType: 'weaknesses',
+        what: 'Instituir ritual de revisão semanal PDCA de 20 minutos toda sexta-feira',
+        why: 'Garantir constância, ajustar desvios cedo e reduzir ansiedade no fim de semana',
+        where: 'Hub Estratégico (Modo Pessoal)',
+        when: '2026-12-26',
+        who: 'Eu mesmo',
+        how: 'Revisar notas SPIN, atualizar status do 5W2H e definir top 3 da semana seguinte.',
+        howMuch: 0,
+        status: 'Concluído',
+        phase: 'Act',
+        cycle: 1,
+        kpiTarget: '4 revisões mensais consecutivas',
+        kpiActual: '4/4 realizadas',
+        checkNotes: 'Reduziu sensação de atraso e aumentou clareza nas segundas-feiras.',
+        actNotes: 'Manter lembrete recorrente sexta às 16h30.',
+        history: [],
+      },
+    ],
+  };
+}
+
+export function getPersonalEmptyState(): StrategyState {
+  return {
+    projectName: 'Minha Análise Pessoal',
+    swot: {
+      strengths: [],
+      weaknesses: [],
+      opportunities: [],
+      threats: [],
+    },
+    actions: [],
+  };
+}

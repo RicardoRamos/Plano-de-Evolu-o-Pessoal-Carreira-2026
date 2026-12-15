@@ -1,0 +1,1787 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Matriz Interativa: SWOT + 5W2H + PDCA</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js para gráficos interativos -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- SheetJS (xlsx) para exportação real para Excel -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #0f172a !important; }
+      .print-break { page-break-before: always; }
+      .print-shadow-none { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+      .tab-content { display: block !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- ========================================== -->
+  <!-- CABEÇALHO E BARRA DE AÇÕES                 -->
+  <!-- ========================================== -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Logo, Título e Nome Editável do Projeto -->
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM14 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />
+            </svg>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">SWOT • 5W2H • PDCA</span>
+              <span class="text-[11px] text-slate-400 hidden sm:inline">Salvo automaticamente</span>
+            </div>
+            <div class="mt-1 flex items-center gap-1.5">
+              <input
+                id="project-name-input"
+                type="text"
+                oninput="updateProjectName(this.value)"
+                placeholder="Nome do Projeto ou Empresa..."
+                class="text-base sm:text-lg font-bold text-slate-900 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-500 focus:outline-none w-full sm:w-96 truncate transition"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Botões de Exportação e Utilitários -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportExcel()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            Excel (.xlsx)
+          </button>
+          <button onclick="exportCSV()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition cursor-pointer">
+            CSV (.csv)
+          </button>
+          <button onclick="openMarkdownModal()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition cursor-pointer">
+            Markdown (.md)
+          </button>
+          <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition cursor-pointer">
+            Imprimir / PDF
+          </button>
+          <div class="h-5 w-px bg-slate-200 hidden sm:block mx-0.5"></div>
+          <button onclick="restoreExampleConfirm()" class="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition cursor-pointer">
+            Restaurar Exemplo
+          </button>
+          <button onclick="clearAllConfirm()" class="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl transition cursor-pointer">
+            Limpar Tudo
+          </button>
+        </div>
+      </div>
+
+      <!-- Navegação por Abas -->
+      <nav class="flex gap-2 mt-4 overflow-x-auto pb-1" aria-label="Navegação principal">
+        <button id="tab-btn-dashboard" onclick="switchTab('dashboard')" class="flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl transition whitespace-nowrap cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>
+          Dashboard & Gráficos
+        </button>
+        <button id="tab-btn-swot" onclick="switchTab('swot')" class="flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl transition whitespace-nowrap cursor-pointer">
+          1. Matriz SWOT
+          <span id="badge-swot" class="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600">0</span>
+        </button>
+        <button id="tab-btn-5w2h" onclick="switchTab('5w2h')" class="flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl transition whitespace-nowrap cursor-pointer">
+          2. Plano 5W2H
+          <span id="badge-5w2h" class="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600">0</span>
+        </button>
+        <button id="tab-btn-pdca" onclick="switchTab('pdca')" class="flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl transition whitespace-nowrap cursor-pointer">
+          3. Ciclo PDCA
+          <span id="badge-pdca" class="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Cabeçalho exclusivo para Impressão / PDF -->
+  <div class="hidden print:block p-6 border-b border-slate-300 mb-4">
+    <p class="text-xs font-bold uppercase tracking-wider text-indigo-600">Matriz Interativa: SWOT + 5W2H + PDCA</p>
+    <h1 id="print-project-title" class="text-2xl font-bold text-slate-900 mt-1"></h1>
+    <p id="print-date" class="text-xs text-slate-500 mt-1"></p>
+  </div>
+
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ========================================== -->
+    <!-- ABA 1: DASHBOARD & GRÁFICOS                -->
+    <!-- ========================================== -->
+    <section id="tab-dashboard" class="tab-content fade-in space-y-6">
+      <!-- 5 Cards de KPIs -->
+      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs print-shadow-none">
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Ações 5W2H</p>
+          <p id="dash-kpi-total" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Total planejado</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs print-shadow-none">
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Conclusão</p>
+          <p id="dash-kpi-done" class="text-2xl font-extrabold text-emerald-600 mt-1">0%</p>
+          <p id="dash-kpi-done-sub" class="text-[11px] text-slate-400 mt-0.5">0 concluídas</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs print-shadow-none">
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Investimento</p>
+          <p id="dash-kpi-budget" class="text-xl sm:text-2xl font-extrabold text-indigo-700 mt-1 truncate">R$ 0,00</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Orçamento total</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs print-shadow-none">
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Em Atraso</p>
+          <p id="dash-kpi-late" class="text-2xl font-extrabold text-rose-600 mt-1">0</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Requer atenção</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs col-span-2 md:col-span-1 print-shadow-none">
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Itens SWOT</p>
+          <p id="dash-kpi-swot" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Pontos mapeados</p>
+        </div>
+      </div>
+
+      <!-- Barra de Progresso Geral -->
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs print-shadow-none">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-sm font-bold text-slate-800">Progresso Geral do Plano de Ação</span>
+          <span id="dash-progress-label" class="text-sm font-extrabold text-indigo-600">0%</span>
+        </div>
+        <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden">
+          <div id="dash-progress-bar" class="h-full bg-gradient-to-r from-indigo-600 to-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- 3 Gráficos Interativos (Chart.js) -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Gráfico 1: Rosca por Status -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col print-shadow-none">
+          <h3 class="text-sm font-bold text-slate-900 mb-1">Progresso por Status</h3>
+          <p class="text-xs text-slate-500 mb-4">Distribuição das ações 5W2H</p>
+          <div class="relative h-60 w-full flex-1">
+            <canvas id="chart-status"></canvas>
+          </div>
+        </div>
+
+        <!-- Gráfico 2: Barras por Fase PDCA -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col print-shadow-none">
+          <h3 class="text-sm font-bold text-slate-900 mb-1">Ações por Fase PDCA</h3>
+          <p class="text-xs text-slate-500 mb-4">Fluxo de execução contínua</p>
+          <div class="relative h-60 w-full flex-1">
+            <canvas id="chart-pdca"></canvas>
+          </div>
+        </div>
+
+        <!-- Gráfico 3: Barras Horizontais de Orçamento -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col print-shadow-none">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <h3 class="text-sm font-bold text-slate-900">Orçamento Alocado (R$)</h3>
+            <select id="budget-chart-mode" onchange="renderCharts()" class="text-xs px-2 py-1 border border-slate-200 rounded-lg bg-slate-50 text-slate-700 focus:outline-none no-print">
+              <option value="status">Por Status</option>
+              <option value="swot">Por Origem SWOT</option>
+            </select>
+          </div>
+          <p class="text-xs text-slate-500 mb-4">Distribuição financeira das ações</p>
+          <div class="relative h-60 w-full flex-1">
+            <canvas id="chart-budget"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resumo Visual Rápido SWOT -->
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs print-shadow-none">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Resumo Rápido da Matriz SWOT</h3>
+            <p class="text-xs text-slate-500">Contagem de fatores estratégicos por quadrante</p>
+          </div>
+          <button onclick="switchTab('swot')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer no-print">Ir para SWOT →</button>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+            <div>
+              <p class="text-xs font-bold text-emerald-800 uppercase">Forças</p>
+              <p class="text-[11px] text-emerald-600">Interno • Positivo</p>
+            </div>
+            <span id="dash-swot-strengths" class="text-2xl font-extrabold text-emerald-700">0</span>
+          </div>
+          <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-between">
+            <div>
+              <p class="text-xs font-bold text-rose-800 uppercase">Fraquezas</p>
+              <p class="text-[11px] text-rose-600">Interno • Negativo</p>
+            </div>
+            <span id="dash-swot-weaknesses" class="text-2xl font-extrabold text-rose-700">0</span>
+          </div>
+          <div class="p-4 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-between">
+            <div>
+              <p class="text-xs font-bold text-blue-800 uppercase">Oportunidades</p>
+              <p class="text-[11px] text-blue-600">Externo • Positivo</p>
+            </div>
+            <span id="dash-swot-opportunities" class="text-2xl font-extrabold text-blue-700">0</span>
+          </div>
+          <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between">
+            <div>
+              <p class="text-xs font-bold text-amber-800 uppercase">Ameaças</p>
+              <p class="text-[11px] text-amber-600">Externo • Negativo</p>
+            </div>
+            <span id="dash-swot-threats" class="text-2xl font-extrabold text-amber-700">0</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- ABA 2: MATRIZ SWOT                         -->
+    <!-- ========================================== -->
+    <section id="tab-swot" class="tab-content hidden fade-in print-break">
+      <div class="mb-5">
+        <h2 class="text-lg font-bold text-slate-900">1. Matriz SWOT (Diagnóstico Estratégico)</h2>
+        <p class="text-sm text-slate-500">Cadastre fatores internos e externos com nível de impacto e clique em <strong>Gerar 5W2H →</strong> para criar ações vinculadas.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- FORÇAS -->
+        <div class="bg-white rounded-2xl border border-emerald-200 shadow-xs overflow-hidden flex flex-col print-shadow-none">
+          <div class="bg-emerald-50 border-b border-emerald-100 px-5 py-3.5 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Interno • Positivo</span>
+              <h3 class="text-base font-bold text-emerald-950">Forças (Strengths)</h3>
+            </div>
+            <span id="count-strengths" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-100 text-emerald-800">0</span>
+          </div>
+          <div class="p-4 flex-1 flex flex-col gap-3">
+            <ul id="list-strengths" class="space-y-2.5 flex-1"></ul>
+            <form onsubmit="addSwotItem(event, 'strengths')" class="flex flex-col sm:flex-row gap-2 mt-2 no-print">
+              <input id="input-strengths" type="text" placeholder="Nova força..." required class="flex-1 text-sm px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <div class="flex gap-2">
+                <select id="impact-strengths" class="text-xs font-semibold px-2.5 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                  <option value="Alto">Impacto Alto</option>
+                  <option value="Médio" selected>Impacto Médio</option>
+                  <option value="Baixo">Impacto Baixo</option>
+                </select>
+                <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition cursor-pointer">Adicionar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- FRAQUEZAS -->
+        <div class="bg-white rounded-2xl border border-rose-200 shadow-xs overflow-hidden flex flex-col print-shadow-none">
+          <div class="bg-rose-50 border-b border-rose-100 px-5 py-3.5 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Interno • Negativo</span>
+              <h3 class="text-base font-bold text-rose-950">Fraquezas (Weaknesses)</h3>
+            </div>
+            <span id="count-weaknesses" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-rose-100 text-rose-800">0</span>
+          </div>
+          <div class="p-4 flex-1 flex flex-col gap-3">
+            <ul id="list-weaknesses" class="space-y-2.5 flex-1"></ul>
+            <form onsubmit="addSwotItem(event, 'weaknesses')" class="flex flex-col sm:flex-row gap-2 mt-2 no-print">
+              <input id="input-weaknesses" type="text" placeholder="Nova fraqueza..." required class="flex-1 text-sm px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500" />
+              <div class="flex gap-2">
+                <select id="impact-weaknesses" class="text-xs font-semibold px-2.5 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:ring-2 focus:ring-rose-500">
+                  <option value="Alto">Impacto Alto</option>
+                  <option value="Médio" selected>Impacto Médio</option>
+                  <option value="Baixo">Impacto Baixo</option>
+                </select>
+                <button type="submit" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl transition cursor-pointer">Adicionar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- OPORTUNIDADES -->
+        <div class="bg-white rounded-2xl border border-blue-200 shadow-xs overflow-hidden flex flex-col print-shadow-none">
+          <div class="bg-blue-50 border-b border-blue-100 px-5 py-3.5 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-blue-700">Externo • Positivo</span>
+              <h3 class="text-base font-bold text-blue-950">Oportunidades (Opportunities)</h3>
+            </div>
+            <span id="count-opportunities" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-blue-100 text-blue-800">0</span>
+          </div>
+          <div class="p-4 flex-1 flex flex-col gap-3">
+            <ul id="list-opportunities" class="space-y-2.5 flex-1"></ul>
+            <form onsubmit="addSwotItem(event, 'opportunities')" class="flex flex-col sm:flex-row gap-2 mt-2 no-print">
+              <input id="input-opportunities" type="text" placeholder="Nova oportunidade..." required class="flex-1 text-sm px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <div class="flex gap-2">
+                <select id="impact-opportunities" class="text-xs font-semibold px-2.5 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="Alto">Impacto Alto</option>
+                  <option value="Médio" selected>Impacto Médio</option>
+                  <option value="Baixo">Impacto Baixo</option>
+                </select>
+                <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition cursor-pointer">Adicionar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- AMEAÇAS -->
+        <div class="bg-white rounded-2xl border border-amber-200 shadow-xs overflow-hidden flex flex-col print-shadow-none">
+          <div class="bg-amber-50 border-b border-amber-100 px-5 py-3.5 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Externo • Negativo</span>
+              <h3 class="text-base font-bold text-amber-950">Ameaças (Threats)</h3>
+            </div>
+            <span id="count-threats" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-amber-100 text-amber-800">0</span>
+          </div>
+          <div class="p-4 flex-1 flex flex-col gap-3">
+            <ul id="list-threats" class="space-y-2.5 flex-1"></ul>
+            <form onsubmit="addSwotItem(event, 'threats')" class="flex flex-col sm:flex-row gap-2 mt-2 no-print">
+              <input id="input-threats" type="text" placeholder="Nova ameaça..." required class="flex-1 text-sm px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <div class="flex gap-2">
+                <select id="impact-threats" class="text-xs font-semibold px-2.5 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                  <option value="Alto">Impacto Alto</option>
+                  <option value="Médio" selected>Impacto Médio</option>
+                  <option value="Baixo">Impacto Baixo</option>
+                </select>
+                <button type="submit" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl transition cursor-pointer">Adicionar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- ABA 3: PLANO DE AÇÃO 5W2H                  -->
+    <!-- ========================================== -->
+    <section id="tab-5w2h" class="tab-content hidden fade-in print-break">
+      <div class="mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">2. Plano de Ação 5W2H</h2>
+          <p class="text-sm text-slate-500">Gerencie entregas, prazos, responsáveis, custos e acompanhe o status em tempo real.</p>
+        </div>
+        <button onclick="openActionModal()" class="no-print inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-xs transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          Nova Ação 5W2H
+        </button>
+      </div>
+
+      <!-- Barra de Filtros e Totalizador -->
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs mb-5 flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between no-print">
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input id="filter-search" type="text" oninput="render5W2H()" placeholder="Buscar por ação, meta, responsável ou local..." class="w-full pl-10 pr-4 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filter-status" onchange="render5W2H()" class="text-sm px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="all">Todos os Status</option>
+            <option value="Não iniciado">Não iniciado</option>
+            <option value="Em andamento">Em andamento</option>
+            <option value="Concluído">Concluído</option>
+            <option value="Atrasado">Atrasado</option>
+          </select>
+          <select id="filter-phase" onchange="render5W2H()" class="text-sm px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="all">Todas as Fases PDCA</option>
+            <option value="Plan">P - Plan</option>
+            <option value="Do">D - Do</option>
+            <option value="Check">C - Check</option>
+            <option value="Act">A - Act</option>
+          </select>
+          <div class="px-3.5 py-2 bg-indigo-50 border border-indigo-100 rounded-xl text-xs font-semibold text-indigo-800">
+            Total filtrado: <span id="filtered-budget-total" class="font-extrabold">R$ 0,00</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabela Responsiva (Desktop) -->
+      <div class="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden print-shadow-none">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                <th class="py-3.5 px-4">What / Why & Origem SWOT</th>
+                <th class="py-3.5 px-3">Who / Where</th>
+                <th class="py-3.5 px-3">When</th>
+                <th class="py-3.5 px-3">How (Como)</th>
+                <th class="py-3.5 px-3 text-right">How Much</th>
+                <th class="py-3.5 px-3">PDCA</th>
+                <th class="py-3.5 px-3">Status</th>
+                <th class="py-3.5 px-3 text-right no-print">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="table-5w2h-body" class="divide-y divide-slate-100 text-sm"></tbody>
+            <tfoot class="bg-slate-50 border-t border-slate-200">
+              <tr>
+                <td colspan="4" class="py-3 px-4 text-xs font-bold text-slate-600 uppercase text-right">Custo Total dos Itens Exibidos:</td>
+                <td id="table-budget-footer" class="py-3 px-3 text-sm font-extrabold text-indigo-700 text-right whitespace-nowrap">R$ 0,00</td>
+                <td colspan="3"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- Cards Responsivos (Mobile) -->
+      <div id="mobile-5w2h-list" class="md:hidden space-y-4"></div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- ABA 4: CICLO PDCA                          -->
+    <!-- ========================================== -->
+    <section id="tab-pdca" class="tab-content hidden fade-in print-break">
+      <div class="mb-5">
+        <h2 class="text-lg font-bold text-slate-900">3. Ciclo PDCA (Execução e Melhoria Contínua)</h2>
+        <p class="text-sm text-slate-500">Mova ações entre as fases, registre KPIs (Meta vs. Resultado) e use <strong>Iniciar Novo Ciclo</strong> na fase Act para girar a melhoria contínua.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+        <!-- PLAN -->
+        <div class="bg-white rounded-2xl border border-indigo-200 shadow-xs flex flex-col print-shadow-none">
+          <div class="bg-indigo-50 border-b border-indigo-100 px-4 py-3.5 rounded-t-2xl flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold text-sm flex items-center justify-center">P</span>
+              <div>
+                <h3 class="text-sm font-bold text-indigo-950">Plan (Planejar)</h3>
+                <p class="text-[11px] text-indigo-700">Escopo e metas 5W2H</p>
+              </div>
+            </div>
+            <span id="pdca-count-Plan" class="px-2 py-0.5 text-xs font-bold rounded-full bg-indigo-100 text-indigo-800">0</span>
+          </div>
+          <div id="pdca-col-Plan" class="p-3 space-y-3 flex-1 bg-slate-50/50 rounded-b-2xl"></div>
+        </div>
+
+        <!-- DO -->
+        <div class="bg-white rounded-2xl border border-sky-200 shadow-xs flex flex-col print-shadow-none">
+          <div class="bg-sky-50 border-b border-sky-100 px-4 py-3.5 rounded-t-2xl flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-lg bg-sky-600 text-white font-bold text-sm flex items-center justify-center">D</span>
+              <div>
+                <h3 class="text-sm font-bold text-sky-950">Do (Executar)</h3>
+                <p class="text-[11px] text-sky-700">Plano em andamento</p>
+              </div>
+            </div>
+            <span id="pdca-count-Do" class="px-2 py-0.5 text-xs font-bold rounded-full bg-sky-100 text-sky-800">0</span>
+          </div>
+          <div id="pdca-col-Do" class="p-3 space-y-3 flex-1 bg-slate-50/50 rounded-b-2xl"></div>
+        </div>
+
+        <!-- CHECK -->
+        <div class="bg-white rounded-2xl border border-amber-200 shadow-xs flex flex-col print-shadow-none">
+          <div class="bg-amber-50 border-b border-amber-100 px-4 py-3.5 rounded-t-2xl flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-lg bg-amber-500 text-white font-bold text-sm flex items-center justify-center">C</span>
+              <div>
+                <h3 class="text-sm font-bold text-amber-950">Check (Checar)</h3>
+                <p class="text-[11px] text-amber-700">KPI: Meta vs. Real</p>
+              </div>
+            </div>
+            <span id="pdca-count-Check" class="px-2 py-0.5 text-xs font-bold rounded-full bg-amber-100 text-amber-800">0</span>
+          </div>
+          <div id="pdca-col-Check" class="p-3 space-y-3 flex-1 bg-slate-50/50 rounded-b-2xl"></div>
+        </div>
+
+        <!-- ACT -->
+        <div class="bg-white rounded-2xl border border-emerald-200 shadow-xs flex flex-col print-shadow-none">
+          <div class="bg-emerald-50 border-b border-emerald-100 px-4 py-3.5 rounded-t-2xl flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white font-bold text-sm flex items-center justify-center">A</span>
+              <div>
+                <h3 class="text-sm font-bold text-emerald-950">Act (Agir)</h3>
+                <p class="text-[11px] text-emerald-700">Padronizar ou Ajustar</p>
+              </div>
+            </div>
+            <span id="pdca-count-Act" class="px-2 py-0.5 text-xs font-bold rounded-full bg-emerald-100 text-emerald-800">0</span>
+          </div>
+          <div id="pdca-col-Act" class="p-3 space-y-3 flex-1 bg-slate-50/50 rounded-b-2xl"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================== -->
+  <!-- MODAL: CRIAR / EDITAR AÇÃO 5W2H            -->
+  <!-- ========================================== -->
+  <div id="modal-action" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden fade-in">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="modal-action-title" class="text-base font-bold text-slate-900">Nova Ação 5W2H</h3>
+        <button onclick="closeModal('modal-action')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="form-action" onsubmit="saveAction(event)" class="p-6 overflow-y-auto space-y-4">
+        <input type="hidden" id="action-id" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Origem SWOT (Item vinculado ou livre)</label>
+            <select id="action-swot" class="w-full text-sm px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="">Sem vínculo direto (Ação livre)</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">What (O quê?) *</label>
+            <input id="action-what" type="text" required placeholder="Ex: Implantar triagem automática no WhatsApp" class="w-full text-sm px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Why (Por quê? / Meta) *</label>
+            <input id="action-why" type="text" required placeholder="Ex: Reduzir tempo de resposta de 2h para menos de 2 min" class="w-full text-sm px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Where (Onde?)</label>
+            <input id="action-where" type="text" placeholder="Ex: WhatsApp Business / CRM" class="w-full text-sm px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">When (Quando? / Prazo)</label>
+            <input id="action-when" type="date" class="w-full text-sm px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Who (Quem? / Responsável)</label>
+            <input id="action-who" type="text" placeholder="Ex: Ana (Comercial)" class="w-full text-sm px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">How much (Quanto custa? R$)</label>
+            <input id="action-howMuch" type="number" step="0.01" min="0" placeholder="0.00" class="w-full text-sm px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">How (Como?)</label>
+            <textarea id="action-how" rows="2" placeholder="Etapas, ferramentas ou método de execução..." class="w-full text-sm px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+            <select id="action-status" class="w-full text-sm px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Não iniciado">Não iniciado</option>
+              <option value="Em andamento">Em andamento</option>
+              <option value="Concluído">Concluído</option>
+              <option value="Atrasado">Atrasado</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Fase PDCA</label>
+            <select id="action-phase" class="w-full text-sm px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Plan">Plan (Planejar)</option>
+              <option value="Do">Do (Executar)</option>
+              <option value="Check">Check (Checar)</option>
+              <option value="Act">Act (Agir)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-100 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-action')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition cursor-pointer">Salvar Ação</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: DETALHES E KPI DO CICLO PDCA        -->
+  <!-- ========================================== -->
+  <div id="modal-pdca" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden fade-in">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Registro do Ciclo PDCA</h3>
+          <p id="pdca-modal-subtitle" class="text-xs text-slate-500 mt-0.5 line-clamp-1"></p>
+        </div>
+        <button onclick="closeModal('modal-pdca')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form onsubmit="savePdcaDetails(event)" class="p-6 overflow-y-auto space-y-4">
+        <input type="hidden" id="pdca-action-id" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Fase Atual</label>
+            <select id="pdca-phase-select" class="w-full text-sm px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Plan">Plan (Planejar)</option>
+              <option value="Do">Do (Executar)</option>
+              <option value="Check">Check (Checar)</option>
+              <option value="Act">Act (Agir)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Ciclo Atual</label>
+            <input id="pdca-cycle-num" type="text" readonly class="w-full text-sm px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 text-slate-600 font-semibold" />
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-100 space-y-2.5">
+          <p class="text-xs font-bold text-indigo-900">Indicador / KPI (Meta vs. Resultado Atual)</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-indigo-700 mb-1">Meta do KPI</label>
+              <input id="pdca-kpi-target" type="text" placeholder="Ex: < 2 min de resposta" class="w-full text-xs px-3 py-2 border border-indigo-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-indigo-700 mb-1">Resultado Atual</label>
+              <input id="pdca-kpi-actual" type="text" placeholder="Ex: 1 min 30s medidos" class="w-full text-xs px-3 py-2 border border-indigo-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-100">
+          <label class="block text-xs font-bold text-amber-900 mb-1">Check — O que funcionou / Desvios encontrados</label>
+          <textarea id="pdca-check-notes" rows="2" placeholder="Registre evidências, gargalos ou desvios em relação à meta..." class="w-full text-xs px-3 py-2 border border-amber-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-100">
+          <label class="block text-xs font-bold text-emerald-900 mb-1">Act — Ação Corretiva ou Padronização</label>
+          <textarea id="pdca-act-notes" rows="2" placeholder="Descreva o que será padronizado ou corrigido no próximo ciclo..." class="w-full text-xs px-3 py-2 border border-emerald-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+        </div>
+
+        <div id="pdca-history-box" class="hidden p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <p class="text-xs font-bold text-slate-700 mb-1.5">Histórico de Ciclos Anteriores</p>
+          <ul id="pdca-history-list" class="space-y-1.5 text-xs text-slate-600"></ul>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-pdca')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition cursor-pointer">Salvar PDCA</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: EXPORTAR MARKDOWN                   -->
+  <!-- ========================================== -->
+  <div id="modal-markdown" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden fade-in">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Exportar Relatório em Markdown (.md)</h3>
+        <button onclick="closeModal('modal-markdown')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-6 flex-1 flex flex-col gap-4 overflow-hidden">
+        <textarea id="markdown-output" readonly class="w-full h-80 p-4 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none resize-none"></textarea>
+        <div class="flex justify-end gap-2">
+          <button onclick="copyMarkdown()" class="px-4 py-2 text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition cursor-pointer">Copiar Texto</button>
+          <button onclick="downloadMarkdown()" class="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition cursor-pointer">Baixar .md</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: CONFIRMAÇÃO                         -->
+  <!-- ========================================== -->
+  <div id="modal-confirm" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 fade-in">
+      <h3 id="confirm-title" class="text-base font-bold text-slate-900">Confirmar ação</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 mt-2"></p>
+      <div class="mt-6 flex justify-end gap-2">
+        <button onclick="closeModal('modal-confirm')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer">Cancelar</button>
+        <button id="confirm-btn" class="px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition cursor-pointer">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de Notificação -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg fade-in no-print"></div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURAÇÕES, ESTADO E DADOS INICIAIS DE EXEMPLO
+    // =========================================================================
+    const STORAGE_KEY = 'matriz_swot_5w2h_pdca_pro_v2';
+
+    const SWOT_META = {
+      strengths: { label: 'Força', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200', color: '#10b981' },
+      weaknesses: { label: 'Fraqueza', badge: 'bg-rose-100 text-rose-800 border-rose-200', color: '#f43f5e' },
+      opportunities: { label: 'Oportunidade', badge: 'bg-blue-100 text-blue-800 border-blue-200', color: '#3b82f6' },
+      threats: { label: 'Ameaça', badge: 'bg-amber-100 text-amber-800 border-amber-200', color: '#f59e0b' }
+    };
+
+    const STATUS_STYLES = {
+      'Concluído': 'bg-emerald-100 text-emerald-800',
+      'Em andamento': 'bg-blue-100 text-blue-800',
+      'Não iniciado': 'bg-slate-100 text-slate-700',
+      'Atrasado': 'bg-rose-100 text-rose-800'
+    };
+
+    const PHASE_ORDER = ['Plan', 'Do', 'Check', 'Act'];
+
+    let state = null;
+    let currentTab = 'dashboard';
+    let charts = { status: null, pdca: null, budget: null };
+
+    function getExampleData() {
+      return {
+        projectName: 'Otimização de Atendimento e Vendas Digitais',
+        swot: {
+          strengths: [
+            { id: 's1', text: 'Alta taxa de conversão quando o cliente chega à reunião', impact: 'Alto' },
+            { id: 's2', text: 'Equipe comercial bem avaliada e com domínio técnico do produto', impact: 'Médio' }
+          ],
+          weaknesses: [
+            { id: 'w1', text: 'Tempo médio de resposta no WhatsApp acima de 2h', impact: 'Alto' },
+            { id: 'w2', text: 'Falta de follow-up estruturado após envio de proposta', impact: 'Alto' }
+          ],
+          opportunities: [
+            { id: 'o1', text: 'Alta procura por agendamentos fora do horário comercial', impact: 'Alto' },
+            { id: 'o2', text: 'Ferramentas acessíveis de automação e CRM integrado', impact: 'Médio' }
+          ],
+          threats: [
+            { id: 't1', text: 'Concorrentes com resposta imediata via automação 24h', impact: 'Alto' },
+            { id: 't2', text: 'Aumento do custo por clique (CPC) em anúncios pagos', impact: 'Médio' }
+          ]
+        },
+        actions: [
+          {
+            id: 'a1',
+            swotId: 'w1',
+            swotType: 'weaknesses',
+            what: 'Implantar triagem automática e respostas rápidas no WhatsApp',
+            why: 'Reduzir tempo de primeira resposta para menos de 2 minutos',
+            where: 'WhatsApp Business API',
+            when: '2026-12-22',
+            who: 'Ana Paula (Comercial)',
+            how: 'Configurar fluxo de 2 perguntas de qualificação e envio de link de agenda.',
+            howMuch: 450,
+            status: 'Concluído',
+            phase: 'Act',
+            cycle: 1,
+            kpiTarget: '< 2 min de 1ª resposta',
+            kpiActual: '1 min 15s (meta batida)',
+            checkNotes: 'Redução de 92% no tempo de espera. Taxa de agendamento subiu 28%.',
+            actNotes: 'Fluxo padronizado no manual da equipe e replicado para o Instagram Direct.',
+            history: []
+          },
+          {
+            id: 'a2',
+            swotId: 'o1',
+            swotType: 'opportunities',
+            what: 'Ativar campanha de anúncios focada em agendamento noturno',
+            why: 'Gerar 45 novos agendamentos mensais entre 18h e 23h',
+            where: 'Meta Ads → WhatsApp',
+            when: '2026-12-28',
+            who: 'Lucas (Tráfego Pago)',
+            how: 'Criar 3 criativos em vídeo destacando agendamento imediato 24h.',
+            howMuch: 1800,
+            status: 'Em andamento',
+            phase: 'Check',
+            cycle: 1,
+            kpiTarget: '45 agendamentos/mês',
+            kpiActual: '31 agendamentos em 18 dias',
+            checkNotes: 'Custo por lead está 15% abaixo da meta, mas 20% não comparecem à reunião.',
+            actNotes: 'Adicionar lembrete automático 2 horas antes da reunião.',
+            history: []
+          },
+          {
+            id: 'a3',
+            swotId: 'w2',
+            swotType: 'weaknesses',
+            what: 'Criar cadência automática de follow-up no CRM (D+1, D+3, D+7)',
+            why: 'Recuperar 18% das propostas comerciais paradas',
+            where: 'CRM Pipedrive + WhatsApp',
+            when: '2026-12-10',
+            who: 'Rafael (SDR)',
+            how: 'Escrever 4 modelos de mensagens consultivas e ativar alertas no funil.',
+            howMuch: 320,
+            status: 'Atrasado',
+            phase: 'Do',
+            cycle: 1,
+            kpiTarget: '18% de recuperação',
+            kpiActual: 'Em configuração (60%)',
+            checkNotes: 'Atraso devido à integração pendente com o webhook do WhatsApp.',
+            actNotes: '',
+            history: []
+          },
+          {
+            id: 'a4',
+            swotId: 's1',
+            swotType: 'strengths',
+            what: 'Gravar vídeo de demonstração pré-reunião para qualificar leads',
+            why: 'Aumentar taxa de conversão em reunião de 35% para 45%',
+            where: 'YouTube (não listado) + Página de Obrigado',
+            when: '2027-01-08',
+            who: 'Mariana (Marketing)',
+            how: 'Roteirizar vídeo de 3 minutos respondendo objeções de preço e prazo.',
+            howMuch: 950,
+            status: 'Em andamento',
+            phase: 'Do',
+            cycle: 1,
+            kpiTarget: '45% de conversão',
+            kpiActual: 'Roteiro aprovado',
+            checkNotes: '',
+            actNotes: '',
+            history: []
+          },
+          {
+            id: 'a5',
+            swotId: 't2',
+            swotType: 'threats',
+            what: 'Estruturar programa de indicação de clientes ativos',
+            why: 'Reduzir dependência de mídia paga gerando 15 leads orgânicos/mês',
+            where: 'Base de Clientes (E-mail e WhatsApp)',
+            when: '2027-01-15',
+            who: 'Carla (Sucesso do Cliente)',
+            how: 'Oferecer bônus de consultoria para cada indicação convertida.',
+            howMuch: 600,
+            status: 'Não iniciado',
+            phase: 'Plan',
+            cycle: 1,
+            kpiTarget: '15 indicações/mês',
+            kpiActual: 'Aguardando início',
+            checkNotes: '',
+            actNotes: '',
+            history: []
+          }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        state = saved ? JSON.parse(saved) : getExampleData();
+        if (!saved) saveState();
+      } catch (e) {
+        console.error('Erro ao ler localStorage:', e);
+        state = getExampleData();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Erro ao salvar localStorage:', e);
+      }
+    }
+
+    // =========================================================================
+    // UTILITÁRIOS
+    // =========================================================================
+    function uid() {
+      return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    }
+
+    function formatBRL(val) {
+      return (parseFloat(val) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function formatDateBR(iso) {
+      if (!iso) return '—';
+      const parts = iso.split('-');
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso;
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function showConfirm(title, message, onConfirm, btnClass = 'bg-rose-600 hover:bg-rose-700') {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      const btn = document.getElementById('confirm-btn');
+      btn.className = `px-4 py-2 text-sm font-semibold text-white rounded-xl transition cursor-pointer ${btnClass}`;
+      btn.onclick = () => {
+        closeModal('modal-confirm');
+        onConfirm();
+      };
+      openModal('modal-confirm');
+    }
+
+    function updateProjectName(val) {
+      state.projectName = val;
+      document.getElementById('print-project-title').textContent = val || 'Projeto Sem Título';
+      saveState();
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ['dashboard', 'swot', '5w2h', 'pdca'].forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (t === tab) {
+          sec.classList.remove('hidden');
+          btn.classList.add('bg-indigo-600', 'text-white', 'shadow-xs');
+          btn.classList.remove('text-slate-600', 'hover:bg-slate-100');
+        } else {
+          sec.classList.add('hidden');
+          btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-xs');
+          btn.classList.add('text-slate-600', 'hover:bg-slate-100');
+        }
+      });
+      if (tab === 'dashboard') renderCharts();
+    }
+
+    // =========================================================================
+    // DASHBOARD & GRÁFICOS (CHART.JS)
+    // =========================================================================
+    function renderDashboard() {
+      const actions = state.actions;
+      const total = actions.length;
+      const done = actions.filter(a => a.status === 'Concluído').length;
+      const late = actions.filter(a => a.status === 'Atrasado').length;
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      const totalBudget = actions.reduce((sum, a) => sum + (parseFloat(a.howMuch) || 0), 0);
+      const totalSwot =
+        state.swot.strengths.length +
+        state.swot.weaknesses.length +
+        state.swot.opportunities.length +
+        state.swot.threats.length;
+
+      document.getElementById('dash-kpi-total').textContent = total;
+      document.getElementById('dash-kpi-done').textContent = `${pct}%`;
+      document.getElementById('dash-kpi-done-sub').textContent = `${done} de ${total} concluídas`;
+      document.getElementById('dash-kpi-budget').textContent = formatBRL(totalBudget);
+      document.getElementById('dash-kpi-late').textContent = late;
+      document.getElementById('dash-kpi-swot').textContent = totalSwot;
+
+      document.getElementById('dash-progress-label').textContent = `${pct}%`;
+      document.getElementById('dash-progress-bar').style.width = `${pct}%`;
+
+      document.getElementById('dash-swot-strengths').textContent = state.swot.strengths.length;
+      document.getElementById('dash-swot-weaknesses').textContent = state.swot.weaknesses.length;
+      document.getElementById('dash-swot-opportunities').textContent = state.swot.opportunities.length;
+      document.getElementById('dash-swot-threats').textContent = state.swot.threats.length;
+
+      document.getElementById('badge-swot').textContent = totalSwot;
+      document.getElementById('badge-5w2h').textContent = total;
+      document.getElementById('badge-pdca').textContent = total;
+
+      renderCharts();
+    }
+
+    function renderCharts() {
+      if (typeof Chart === 'undefined') return;
+
+      const actions = state.actions;
+
+      // 1. Gráfico Rosca: Status
+      const statuses = ['Concluído', 'Em andamento', 'Não iniciado', 'Atrasado'];
+      const statusCounts = statuses.map(s => actions.filter(a => a.status === s).length);
+
+      if (charts.status) charts.status.destroy();
+      charts.status = new Chart(document.getElementById('chart-status'), {
+        type: 'doughnut',
+        data: {
+          labels: statuses,
+          datasets: [{
+            data: statusCounts,
+            backgroundColor: ['#10b981', '#3b82f6', '#94a3b8', '#f43f5e'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } }
+          }
+        }
+      });
+
+      // 2. Gráfico Barras: Fase PDCA
+      const pdcaCounts = PHASE_ORDER.map(p => actions.filter(a => a.phase === p).length);
+      if (charts.pdca) charts.pdca.destroy();
+      charts.pdca = new Chart(document.getElementById('chart-pdca'), {
+        type: 'bar',
+        data: {
+          labels: ['Plan', 'Do', 'Check', 'Act'],
+          datasets: [{
+            label: 'Ações',
+            data: pdcaCounts,
+            backgroundColor: ['#4f46e5', '#0284c7', '#f59e0b', '#10b981'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 }, grid: { color: '#f1f5f9' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+
+      // 3. Gráfico Barras Horizontais: Orçamento
+      const mode = document.getElementById('budget-chart-mode').value;
+      let labels = [], values = [], colors = [];
+
+      if (mode === 'status') {
+        labels = statuses;
+        colors = ['#10b981', '#3b82f6', '#94a3b8', '#f43f5e'];
+        values = statuses.map(s => actions.filter(a => a.status === s).reduce((acc, a) => acc + (parseFloat(a.howMuch) || 0), 0));
+      } else {
+        const swotKeys = ['strengths', 'weaknesses', 'opportunities', 'threats', ''];
+        labels = ['Forças', 'Fraquezas', 'Oportunidades', 'Ameaças', 'Livre'];
+        colors = ['#10b981', '#f43f5e', '#3b82f6', '#f59e0b', '#94a3b8'];
+        values = swotKeys.map(k => actions.filter(a => (a.swotType || '') === k).reduce((acc, a) => acc + (parseFloat(a.howMuch) || 0), 0));
+      }
+
+      if (charts.budget) charts.budget.destroy();
+      charts.budget = new Chart(document.getElementById('chart-budget'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Orçamento (R$)',
+            data: values,
+            backgroundColor: colors,
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => formatBRL(ctx.raw)
+              }
+            }
+          },
+          scales: {
+            x: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { callback: v => 'R$ ' + v } },
+            y: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // MATRIZ SWOT
+    // =========================================================================
+    function renderSWOT() {
+      const impactBadge = {
+        Alto: 'bg-rose-100 text-rose-700',
+        Médio: 'bg-amber-100 text-amber-700',
+        Baixo: 'bg-slate-200 text-slate-700'
+      };
+
+      ['strengths', 'weaknesses', 'opportunities', 'threats'].forEach(type => {
+        const listEl = document.getElementById(`list-${type}`);
+        const items = state.swot[type];
+        document.getElementById(`count-${type}`).textContent = items.length;
+
+        if (items.length === 0) {
+          listEl.innerHTML = `<li class="text-xs text-slate-400 italic py-5 text-center border border-dashed border-slate-200 rounded-xl">Nenhum item cadastrado.</li>`;
+          return;
+        }
+
+        listEl.innerHTML = items.map(item => `
+          <li class="bg-slate-50 hover:bg-white border border-slate-200/80 rounded-xl p-3 transition flex flex-col gap-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex-1">
+                <span class="inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded-md mb-1 ${impactBadge[item.impact || 'Médio']}">Impacto ${item.impact || 'Médio'}</span>
+                <p class="text-sm text-slate-800 leading-snug">${escapeHtml(item.text)}</p>
+              </div>
+              <div class="flex items-center gap-1 shrink-0 no-print">
+                <button onclick="editSwotItem('${type}', '${item.id}')" title="Editar" class="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg cursor-pointer">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                </button>
+                <button onclick="deleteSwotItem('${type}', '${item.id}')" title="Remover" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="flex justify-end no-print">
+              <button onclick="generate5W2HFromSwot('${type}', '${item.id}')" class="text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                Gerar 5W2H →
+              </button>
+            </div>
+          </li>
+        `).join('');
+      });
+    }
+
+    function addSwotItem(event, type) {
+      event.preventDefault();
+      const input = document.getElementById(`input-${type}`);
+      const impact = document.getElementById(`impact-${type}`).value;
+      const text = input.value.trim();
+      if (!text) return;
+
+      state.swot[type].push({ id: uid(), text, impact });
+      input.value = '';
+      saveState();
+      renderAll();
+      showToast('Item adicionado à Matriz SWOT!');
+    }
+
+    function editSwotItem(type, id) {
+      const idx = state.swot[type].findIndex(i => i.id === id);
+      if (idx === -1) return;
+      const item = state.swot[type][idx];
+      const li = document.getElementById(`list-${type}`).children[idx];
+      li.innerHTML = `
+        <form onsubmit="saveSwotEdit(event, '${type}', '${id}')" class="space-y-2">
+          <input id="edit-text-${id}" type="text" value="${escapeHtml(item.text)}" required class="w-full text-sm px-2.5 py-1.5 border border-indigo-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <div class="flex items-center justify-between gap-2">
+            <select id="edit-impact-${id}" class="text-xs px-2 py-1.5 border border-slate-200 rounded-lg bg-white">
+              <option value="Alto" ${item.impact === 'Alto' ? 'selected' : ''}>Impacto Alto</option>
+              <option value="Médio" ${item.impact === 'Médio' ? 'selected' : ''}>Impacto Médio</option>
+              <option value="Baixo" ${item.impact === 'Baixo' ? 'selected' : ''}>Impacto Baixo</option>
+            </select>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="renderSWOT()" class="px-2.5 py-1 text-xs font-medium bg-slate-200 text-slate-700 rounded-lg cursor-pointer">Cancelar</button>
+              <button type="submit" class="px-3 py-1 text-xs font-semibold bg-indigo-600 text-white rounded-lg cursor-pointer">Salvar</button>
+            </div>
+          </div>
+        </form>
+      `;
+      document.getElementById(`edit-text-${id}`).focus();
+    }
+
+    function saveSwotEdit(event, type, id) {
+      event.preventDefault();
+      const item = state.swot[type].find(i => i.id === id);
+      if (!item) return;
+      item.text = document.getElementById(`edit-text-${id}`).value.trim();
+      item.impact = document.getElementById(`edit-impact-${id}`).value;
+      saveState();
+      renderAll();
+      showToast('Item SWOT atualizado!');
+    }
+
+    function deleteSwotItem(type, id) {
+      state.swot[type] = state.swot[type].filter(i => i.id !== id);
+      state.actions.forEach(a => {
+        if (a.swotId === id) { a.swotId = ''; a.swotType = ''; }
+      });
+      saveState();
+      renderAll();
+      showToast('Item removido da SWOT.');
+    }
+
+    function generate5W2HFromSwot(type, swotId) {
+      switchTab('5w2h');
+      openActionModal(null, { swotType: type, swotId });
+    }
+
+    // =========================================================================
+    // PLANO DE AÇÃO 5W2H
+    // =========================================================================
+    function findSwotItem(swotId) {
+      if (!swotId) return null;
+      for (const type of ['strengths', 'weaknesses', 'opportunities', 'threats']) {
+        const found = state.swot[type].find(i => i.id === swotId);
+        if (found) return { type, ...found };
+      }
+      return null;
+    }
+
+    function populateSwotSelect(selectedId = '') {
+      const sel = document.getElementById('action-swot');
+      let html = '<option value="">Sem vínculo direto (Ação livre)</option>';
+      ['strengths', 'weaknesses', 'opportunities', 'threats'].forEach(type => {
+        if (state.swot[type].length > 0) {
+          html += `<optgroup label="${SWOT_META[type].label}s">`;
+          state.swot[type].forEach(i => {
+            html += `<option value="${type}|${i.id}" ${i.id === selectedId ? 'selected' : ''}>[${SWOT_META[type].label}] ${escapeHtml(i.text)}</option>`;
+          });
+          html += `</optgroup>`;
+        }
+      });
+      sel.innerHTML = html;
+    }
+
+    function openActionModal(actionId = null, prefillSwot = null) {
+      document.getElementById('form-action').reset();
+      document.getElementById('action-id').value = actionId || '';
+
+      if (actionId) {
+        const a = state.actions.find(x => x.id === actionId);
+        if (!a) return;
+        document.getElementById('modal-action-title').textContent = 'Editar Ação 5W2H';
+        populateSwotSelect(a.swotId);
+        document.getElementById('action-what').value = a.what;
+        document.getElementById('action-why').value = a.why;
+        document.getElementById('action-where').value = a.where;
+        document.getElementById('action-when').value = a.when;
+        document.getElementById('action-who').value = a.who;
+        document.getElementById('action-how').value = a.how;
+        document.getElementById('action-howMuch').value = a.howMuch;
+        document.getElementById('action-status').value = a.status;
+        document.getElementById('action-phase').value = a.phase;
+      } else {
+        document.getElementById('modal-action-title').textContent = 'Nova Ação 5W2H';
+        populateSwotSelect(prefillSwot ? prefillSwot.swotId : '');
+        document.getElementById('action-status').value = 'Não iniciado';
+        document.getElementById('action-phase').value = 'Plan';
+      }
+      openModal('modal-action');
+    }
+
+    function saveAction(event) {
+      event.preventDefault();
+      const id = document.getElementById('action-id').value;
+      const swotVal = document.getElementById('action-swot').value;
+      const [swotType, swotId] = swotVal ? swotVal.split('|') : ['', ''];
+
+      const payload = {
+        swotId,
+        swotType,
+        what: document.getElementById('action-what').value.trim(),
+        why: document.getElementById('action-why').value.trim(),
+        where: document.getElementById('action-where').value.trim(),
+        when: document.getElementById('action-when').value,
+        who: document.getElementById('action-who').value.trim(),
+        how: document.getElementById('action-how').value.trim(),
+        howMuch: parseFloat(document.getElementById('action-howMuch').value) || 0,
+        status: document.getElementById('action-status').value,
+        phase: document.getElementById('action-phase').value
+      };
+
+      if (id) {
+        const existing = state.actions.find(a => a.id === id);
+        if (existing) Object.assign(existing, payload);
+        showToast('Ação 5W2H atualizada!');
+      } else {
+        state.actions.push({
+          id: uid(),
+          ...payload,
+          cycle: 1,
+          kpiTarget: '',
+          kpiActual: '',
+          checkNotes: '',
+          actNotes: '',
+          history: []
+        });
+        showToast('Nova ação 5W2H criada!');
+      }
+
+      saveState();
+      closeModal('modal-action');
+      renderAll();
+    }
+
+    function quickStatusChange(id, newStatus) {
+      const a = state.actions.find(x => x.id === id);
+      if (!a) return;
+      a.status = newStatus;
+      saveState();
+      renderAll();
+      showToast(`Status alterado para "${newStatus}".`);
+    }
+
+    function deleteAction(id) {
+      showConfirm('Excluir ação?', 'A ação será removida do Plano 5W2H e do Ciclo PDCA.', () => {
+        state.actions = state.actions.filter(a => a.id !== id);
+        saveState();
+        renderAll();
+        showToast('Ação excluída.');
+      });
+    }
+
+    function getFilteredActions() {
+      const search = (document.getElementById('filter-search').value || '').toLowerCase();
+      const statusF = document.getElementById('filter-status').value;
+      const phaseF = document.getElementById('filter-phase').value;
+
+      return state.actions.filter(a => {
+        const matchText =
+          a.what.toLowerCase().includes(search) ||
+          a.why.toLowerCase().includes(search) ||
+          a.who.toLowerCase().includes(search) ||
+          a.where.toLowerCase().includes(search);
+        const matchStatus = statusF === 'all' || a.status === statusF;
+        const matchPhase = phaseF === 'all' || a.phase === phaseF;
+        return matchText && matchStatus && matchPhase;
+      });
+    }
+
+    function render5W2H() {
+      const filtered = getFilteredActions();
+      const filteredBudget = filtered.reduce((sum, a) => sum + (parseFloat(a.howMuch) || 0), 0);
+
+      document.getElementById('filtered-budget-total').textContent = formatBRL(filteredBudget);
+      document.getElementById('table-budget-footer').textContent = formatBRL(filteredBudget);
+
+      const tbody = document.getElementById('table-5w2h-body');
+      const mobileList = document.getElementById('mobile-5w2h-list');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-sm text-slate-400">Nenhuma ação encontrada com os filtros atuais.</td></tr>`;
+        mobileList.innerHTML = `<div class="bg-white p-8 rounded-2xl border border-dashed border-slate-300 text-center text-sm text-slate-400">Nenhuma ação encontrada.</div>`;
+        return;
+      }
+
+      // Tabela Desktop
+      tbody.innerHTML = filtered.map(a => {
+        const swot = findSwotItem(a.swotId);
+        const swotTag = swot
+          ? `<span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border mb-1 ${SWOT_META[swot.type].badge}">${SWOT_META[swot.type].label}: ${escapeHtml(swot.text)}</span>`
+          : '';
+        return `
+          <tr class="hover:bg-slate-50/80 transition align-top">
+            <td class="py-3.5 px-4 max-w-xs">
+              ${swotTag}
+              <p class="font-bold text-slate-900 leading-snug">${escapeHtml(a.what)}</p>
+              <p class="text-xs text-slate-500 mt-0.5"><strong>Meta:</strong> ${escapeHtml(a.why)}</p>
+            </td>
+            <td class="py-3.5 px-3 text-xs">
+              <p class="font-semibold text-slate-800">${escapeHtml(a.who) || '—'}</p>
+              <p class="text-slate-500 mt-0.5">${escapeHtml(a.where) || '—'}</p>
+            </td>
+            <td class="py-3.5 px-3 text-xs whitespace-nowrap text-slate-700 font-medium">${formatDateBR(a.when)}</td>
+            <td class="py-3.5 px-3 text-xs text-slate-600 max-w-[200px]">${escapeHtml(a.how) || '—'}</td>
+            <td class="py-3.5 px-3 text-xs font-bold text-indigo-700 text-right whitespace-nowrap">${formatBRL(a.howMuch)}</td>
+            <td class="py-3.5 px-3">
+              <span class="px-2 py-0.5 text-[11px] font-bold rounded-md bg-indigo-50 text-indigo-700">${a.phase}</span>
+            </td>
+            <td class="py-3.5 px-3">
+              <select onchange="quickStatusChange('${a.id}', this.value)" class="text-xs font-semibold px-2 py-1 rounded-lg border-0 cursor-pointer ${STATUS_STYLES[a.status]}">
+                <option value="Não iniciado" ${a.status === 'Não iniciado' ? 'selected' : ''}>Não iniciado</option>
+                <option value="Em andamento" ${a.status === 'Em andamento' ? 'selected' : ''}>Em andamento</option>
+                <option value="Concluído" ${a.status === 'Concluído' ? 'selected' : ''}>Concluído</option>
+                <option value="Atrasado" ${a.status === 'Atrasado' ? 'selected' : ''}>Atrasado</option>
+              </select>
+            </td>
+            <td class="py-3.5 px-3 text-right whitespace-nowrap no-print">
+              <button onclick="openActionModal('${a.id}')" title="Editar" class="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+              </button>
+              <button onclick="deleteAction('${a.id}')" title="Excluir" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // Cards Mobile
+      mobileList.innerHTML = filtered.map(a => {
+        const swot = findSwotItem(a.swotId);
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-xs">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                ${swot ? `<span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border mb-1 ${SWOT_META[swot.type].badge}">${SWOT_META[swot.type].label}</span>` : ''}
+                <h3 class="text-sm font-bold text-slate-900">${escapeHtml(a.what)}</h3>
+                <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(a.why)}</p>
+              </div>
+              <span class="px-2 py-0.5 text-[11px] font-bold rounded-md bg-indigo-50 text-indigo-700 shrink-0">${a.phase}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-xl">
+              <div><span class="text-slate-400 block">Quem:</span><strong>${escapeHtml(a.who) || '—'}</strong></div>
+              <div><span class="text-slate-400 block">Prazo:</span><strong>${formatDateBR(a.when)}</strong></div>
+              <div><span class="text-slate-400 block">Onde:</span>${escapeHtml(a.where) || '—'}</div>
+              <div><span class="text-slate-400 block">Custo:</span><strong class="text-indigo-700">${formatBRL(a.howMuch)}</strong></div>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+              <select onchange="quickStatusChange('${a.id}', this.value)" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border-0 ${STATUS_STYLES[a.status]}">
+                <option value="Não iniciado" ${a.status === 'Não iniciado' ? 'selected' : ''}>Não iniciado</option>
+                <option value="Em andamento" ${a.status === 'Em andamento' ? 'selected' : ''}>Em andamento</option>
+                <option value="Concluído" ${a.status === 'Concluído' ? 'selected' : ''}>Concluído</option>
+                <option value="Atrasado" ${a.status === 'Atrasado' ? 'selected' : ''}>Atrasado</option>
+              </select>
+              <div class="flex gap-1">
+                <button onclick="openActionModal('${a.id}')" class="px-2.5 py-1 text-xs font-semibold text-indigo-700 bg-indigo-50 rounded-lg">Editar</button>
+                <button onclick="deleteAction('${a.id}')" class="px-2.5 py-1 text-xs font-semibold text-rose-700 bg-rose-50 rounded-lg">Excluir</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // CICLO PDCA
+    // =========================================================================
+    function renderPDCA() {
+      PHASE_ORDER.forEach(phase => {
+        const col = document.getElementById(`pdca-col-${phase}`);
+        const items = state.actions.filter(a => a.phase === phase);
+        document.getElementById(`pdca-count-${phase}`).textContent = items.length;
+
+        if (items.length === 0) {
+          col.innerHTML = `<div class="text-xs text-slate-400 italic text-center py-8 border border-dashed border-slate-200 rounded-xl">Sem ações nesta fase</div>`;
+          return;
+        }
+
+        col.innerHTML = items.map(a => {
+          const idx = PHASE_ORDER.indexOf(phase);
+          const prev = idx > 0 ? PHASE_ORDER[idx - 1] : null;
+          const next = idx < PHASE_ORDER.length - 1 ? PHASE_ORDER[idx + 1] : null;
+
+          return `
+            <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${STATUS_STYLES[a.status]}">${a.status}</span>
+                <span class="text-[10px] font-bold text-slate-400">Ciclo #${a.cycle || 1}</span>
+              </div>
+              <h4 class="text-sm font-bold text-slate-900 leading-snug">${escapeHtml(a.what)}</h4>
+              <p class="text-xs text-slate-500"><strong>Resp.:</strong> ${escapeHtml(a.who) || '—'} • <strong class="text-indigo-600">${formatBRL(a.howMuch)}</strong></p>
+
+              ${(a.kpiTarget || a.kpiActual) ? `
+                <div class="text-[11px] bg-indigo-50/70 border border-indigo-100 rounded-lg p-2 space-y-0.5">
+                  <p class="text-indigo-900"><strong>KPI Meta:</strong> ${escapeHtml(a.kpiTarget) || '—'}</p>
+                  <p class="text-indigo-700"><strong>Atual:</strong> ${escapeHtml(a.kpiActual) || '—'}</p>
+                </div>
+              ` : ''}
+
+              ${a.checkNotes ? `<p class="text-[11px] bg-amber-50 text-amber-900 p-2 rounded-lg"><strong>Check:</strong> ${escapeHtml(a.checkNotes)}</p>` : ''}
+              ${a.actNotes ? `<p class="text-[11px] bg-emerald-50 text-emerald-900 p-2 rounded-lg"><strong>Act:</strong> ${escapeHtml(a.actNotes)}</p>` : ''}
+
+              <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5 no-print">
+                <button onclick="openPdcaModal('${a.id}')" class="text-xs font-semibold text-indigo-700 hover:bg-indigo-50 px-2 py-1 rounded-lg transition cursor-pointer">
+                  KPI / Notas
+                </button>
+                <div class="flex items-center gap-1">
+                  ${prev ? `<button onclick="movePdcaPhase('${a.id}', '${prev}')" title="Voltar para ${prev}" class="px-2 py-1 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer">←</button>` : ''}
+                  ${next ? `<button onclick="movePdcaPhase('${a.id}', '${next}')" title="Avançar para ${next}" class="px-2.5 py-1 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg cursor-pointer">${next} →</button>` : ''}
+                </div>
+              </div>
+
+              ${phase === 'Act' ? `
+                <button onclick="startNewPdcaCycle('${a.id}')" class="w-full py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition cursor-pointer no-print">
+                  ↻ Iniciar Novo Ciclo PDCA
+                </button>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+      });
+    }
+
+    function movePdcaPhase(id, targetPhase) {
+      const a = state.actions.find(x => x.id === id);
+      if (!a) return;
+      a.phase = targetPhase;
+      if (targetPhase === 'Do' && a.status === 'Não iniciado') a.status = 'Em andamento';
+      saveState();
+      renderAll();
+      showToast(`Ação movida para a fase ${targetPhase}.`);
+    }
+
+    function openPdcaModal(id) {
+      const a = state.actions.find(x => x.id === id);
+      if (!a) return;
+      document.getElementById('pdca-action-id').value = a.id;
+      document.getElementById('pdca-modal-subtitle').textContent = a.what;
+      document.getElementById('pdca-phase-select').value = a.phase;
+      document.getElementById('pdca-cycle-num').value = `Ciclo #${a.cycle || 1}`;
+      document.getElementById('pdca-kpi-target').value = a.kpiTarget || '';
+      document.getElementById('pdca-kpi-actual').value = a.kpiActual || '';
+      document.getElementById('pdca-check-notes').value = a.checkNotes || '';
+      document.getElementById('pdca-act-notes').value = a.actNotes || '';
+
+      const histBox = document.getElementById('pdca-history-box');
+      const histList = document.getElementById('pdca-history-list');
+      if (a.history && a.history.length > 0) {
+        histBox.classList.remove('hidden');
+        histList.innerHTML = a.history.map(h => `
+          <li class="border-l-2 border-indigo-300 pl-2">
+            <strong>Ciclo #${h.cycle} (${h.date}):</strong> Resultado: ${escapeHtml(h.kpiActual || '—')} | Aprendizado: ${escapeHtml(h.actNotes || '—')}
+          </li>
+        `).join('');
+      } else {
+        histBox.classList.add('hidden');
+      }
+
+      openModal('modal-pdca');
+    }
+
+    function savePdcaDetails(event) {
+      event.preventDefault();
+      const id = document.getElementById('pdca-action-id').value;
+      const a = state.actions.find(x => x.id === id);
+      if (!a) return;
+
+      a.phase = document.getElementById('pdca-phase-select').value;
+      a.kpiTarget = document.getElementById('pdca-kpi-target').value.trim();
+      a.kpiActual = document.getElementById('pdca-kpi-actual').value.trim();
+      a.checkNotes = document.getElementById('pdca-check-notes').value.trim();
+      a.actNotes = document.getElementById('pdca-act-notes').value.trim();
+
+      saveState();
+      closeModal('modal-pdca');
+      renderAll();
+      showToast('Registro PDCA salvo!');
+    }
+
+    function startNewPdcaCycle(id) {
+      const a = state.actions.find(x => x.id === id);
+      if (!a) return;
+      showConfirm(
+        'Iniciar Novo Ciclo PDCA?',
+        'O aprendizado atual será salvo no histórico da ação e ela voltará para a fase Plan (Ciclo #' + ((a.cycle || 1) + 1) + ').',
+        () => {
+          if (!a.history) a.history = [];
+          a.history.push({
+            cycle: a.cycle || 1,
+            date: new Date().toLocaleDateString('pt-BR'),
+            kpiActual: a.kpiActual,
+            actNotes: a.actNotes
+          });
+          a.cycle = (a.cycle || 1) + 1;
+          a.phase = 'Plan';
+          a.status = 'Em andamento';
+          a.kpiActual = '';
+          a.checkNotes = '';
+          a.actNotes = '';
+          saveState();
+          renderAll();
+          showToast(`Ciclo #${a.cycle} iniciado na fase Plan!`);
+        },
+        'bg-emerald-600 hover:bg-emerald-700'
+      );
+    }
+
+    // =========================================================================
+    // EXPORTAÇÕES: EXCEL (.xlsx), CSV (.csv) E MARKDOWN (.md)
+    // =========================================================================
+    function exportExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('SheetJS indisponível. Exportando em CSV...');
+        exportCSV();
+        return;
+      }
+
+      try {
+        const wb = XLSX.utils.book_new();
+
+        // Aba 1: Matriz_SWOT
+        const swotRows = [];
+        ['strengths', 'weaknesses', 'opportunities', 'threats'].forEach(type => {
+          state.swot[type].forEach(i => {
+            swotRows.push({
+              Quadrante: SWOT_META[type].label,
+              Item: i.text,
+              Impacto: i.impact || 'Médio'
+            });
+          });
+        });
+        const wsSwot = XLSX.utils.json_to_sheet(swotRows.length ? swotRows : [{ Quadrante: '', Item: 'Sem itens', Impacto: '' }]);
+        XLSX.utils.book_append_sheet(wb, wsSwot, 'Matriz_SWOT');
+
+        // Aba 2: Plano_5W2H
+        const planRows = state.actions.map(a => {
+          const swot = findSwotItem(a.swotId);
+          return {
+            'Origem SWOT': swot ? `[${SWOT_META[swot.type].label}] ${swot.text}` : 'Livre',
+            'What (O quê)': a.what,
+            'Why (Meta)': a.why,
+            'Where (Onde)': a.where,
+            'When (Prazo)': formatDateBR(a.when),
+            'Who (Quem)': a.who,
+            'How (Como)': a.how,
+            'How Much (R$)': parseFloat(a.howMuch) || 0,
+            Status: a.status,
+            'Fase PDCA': a.phase
+          };
+        });
+        const ws5w2h = XLSX.utils.json_to_sheet(planRows.length ? planRows : [{ 'What (O quê)': 'Sem ações' }]);
+        XLSX.utils.book_append_sheet(wb, ws5w2h, 'Plano_5W2H');
+
+        // Aba 3: Ciclo_PDCA
+        const pdcaRows = state.actions.map(a => ({
+          'Ação (What)': a.what,
+          'Fase Atual': a.phase,
+          Ciclo: a.cycle || 1,
+          Status: a.status,
+          'KPI Meta': a.kpiTarget || '',
+          'KPI Atual': a.kpiActual || '',
+          'Anotações Check': a.checkNotes || '',
+          'Ação Corretiva / Padrão (Act)': a.actNotes || ''
+        }));
+        const wsPdca = XLSX.utils.json_to_sheet(pdcaRows.length ? pdcaRows : [{ 'Ação (What)': 'Sem ações' }]);
+        XLSX.utils.book_append_sheet(wb, wsPdca, 'Ciclo_PDCA');
+
+        const safeName = (state.projectName || 'matriz_swot_5w2h_pdca').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+        XLSX.writeFile(wb, `${safeName}.xlsx`);
+        showToast('Arquivo Excel (.xlsx) gerado com 3 abas!');
+      } catch (e) {
+        console.error(e);
+        showToast('Erro ao gerar Excel. Tentando CSV...');
+        exportCSV();
+      }
+    }
+
+    function exportCSV() {
+      const headers = ['Origem SWOT', 'What', 'Why', 'Where', 'When', 'Who', 'How', 'How Much (R$)', 'Status', 'Fase PDCA', 'KPI Meta', 'KPI Atual', 'Check', 'Act'];
+      const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+      const rows = state.actions.map(a => {
+        const swot = findSwotItem(a.swotId);
+        return [
+          swot ? `[${SWOT_META[swot.type].label}] ${swot.text}` : 'Livre',
+          a.what,
+          a.why,
+          a.where,
+          formatDateBR(a.when),
+          a.who,
+          a.how,
+          (parseFloat(a.howMuch) || 0).toFixed(2).replace('.', ','),
+          a.status,
+          a.phase,
+          a.kpiTarget || '',
+          a.kpiActual || '',
+          a.checkNotes || '',
+          a.actNotes || ''
+        ].map(esc).join(';');
+      });
+
+      const csvContent = '\uFEFF' + [headers.map(esc).join(';'), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'plano_5w2h_pdca.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Arquivo CSV (.csv) baixado!');
+    }
+
+    function generateMarkdown() {
+      const dateStr = new Date().toLocaleDateString('pt-BR');
+      const totalBudget = state.actions.reduce((s, a) => s + (parseFloat(a.howMuch) || 0), 0);
+      let md = `# ${state.projectName || 'Plano Estratégico: SWOT + 5W2H + PDCA'}\n`;
+      md += `_Exportado em ${dateStr}_\n\n`;
+
+      md += `## 1. Matriz SWOT\n\n`;
+      ['strengths', 'weaknesses', 'opportunities', 'threats'].forEach(type => {
+        md += `### ${SWOT_META[type].label}s\n`;
+        if (state.swot[type].length === 0) md += `- _Nenhum item_\n`;
+        else state.swot[type].forEach(i => md += `- **[Impacto ${i.impact || 'Médio'}]** ${i.text}\n`);
+        md += `\n`;
+      });
+
+      md += `## 2. Plano de Ação 5W2H & Ciclo PDCA\n`;
+      md += `**Total de Ações:** ${state.actions.length} | **Investimento Total:** ${formatBRL(totalBudget)}\n\n`;
+
+      state.actions.forEach((a, idx) => {
+        const swot = findSwotItem(a.swotId);
+        md += `### ${idx + 1}. ${a.what} — [${a.status} | PDCA: ${a.phase} • Ciclo #${a.cycle || 1}]\n`;
+        if (swot) md += `- **Origem SWOT:** [${SWOT_META[swot.type].label}] ${swot.text}\n`;
+        md += `- **Why (Meta):** ${a.why}\n`;
+        md += `- **Where:** ${a.where || '—'} | **When:** ${formatDateBR(a.when)} | **Who:** ${a.who || '—'}\n`;
+        md += `- **How:** ${a.how || '—'}\n`;
+        md += `- **How Much:** ${formatBRL(a.howMuch)}\n`;
+        if (a.kpiTarget || a.kpiActual) md += `- **KPI:** Meta: ${a.kpiTarget || '—'} | Atual: ${a.kpiActual || '—'}\n`;
+        if (a.checkNotes) md += `- **Check:** ${a.checkNotes}\n`;
+        if (a.actNotes) md += `- **Act:** ${a.actNotes}\n`;
+        md += `\n`;
+      });
+
+      return md;
+    }
+
+    function openMarkdownModal() {
+      document.getElementById('markdown-output').value = generateMarkdown();
+      openModal('modal-markdown');
+    }
+
+    function copyMarkdown() {
+      const ta = document.getElementById('markdown-output');
+      ta.select();
+      document.execCommand('copy');
+      showToast('Markdown copiado para a área de transferência!');
+    }
+
+    function downloadMarkdown() {
+      const blob = new Blob([generateMarkdown()], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'relatorio_swot_5w2h_pdca.md';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Arquivo Markdown (.md) baixado!');
+    }
+
+    // =========================================================================
+    // RESTAURAR EXEMPLO E LIMPAR TUDO
+    // =========================================================================
+    function restoreExampleConfirm() {
+      showConfirm(
+        'Restaurar dados de exemplo?',
+        'Os dados atuais serão substituídos pelo exemplo "Otimização de Atendimento e Vendas Digitais".',
+        () => {
+          state = getExampleData();
+          saveState();
+          syncProjectHeader();
+          renderAll();
+          showToast('Exemplo restaurado com sucesso!');
+        },
+        'bg-indigo-600 hover:bg-indigo-700'
+      );
+    }
+
+    function clearAllConfirm() {
+      showConfirm(
+        'Limpar todos os dados?',
+        'Todos os itens da SWOT, ações 5W2H e registros do PDCA serão removidos permanentemente.',
+        () => {
+          state = {
+            projectName: 'Meu Novo Projeto',
+            swot: { strengths: [], weaknesses: [], opportunities: [], threats: [] },
+            actions: []
+          };
+          saveState();
+          syncProjectHeader();
+          renderAll();
+          showToast('Todos os dados foram limpos.');
+        }
+      );
+    }
+
+    // =========================================================================
+    // INICIALIZAÇÃO
+    // =========================================================================
+    function syncProjectHeader() {
+      document.getElementById('project-name-input').value = state.projectName || '';
+      document.getElementById('print-project-title').textContent = state.projectName || 'Matriz Interativa';
+    }
+
+    function renderAll() {
+      renderDashboard();
+      renderSWOT();
+      render5W2H();
+      renderPDCA();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('print-date').textContent =
+        'Relatório gerado em ' + new Date().toLocaleDateString('pt-BR', { dateStyle: 'long' });
+      loadState();
+      syncProjectHeader();
+      switchTab('dashboard');
+      renderAll();
+    });
+  </script>
+</body>
+</html>

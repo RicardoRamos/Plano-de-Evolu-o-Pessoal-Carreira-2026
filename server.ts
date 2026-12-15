@@ -1,0 +1,396 @@
+import 'dotenv/config';
+import express from 'express';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { GoogleGenAI } from '@google/genai';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+type SwotQuadrant = 'strengths' | 'weaknesses' | 'opportunities' | 'threats';
+type PdcaPhase = 'Plan' | 'Do' | 'Check' | 'Act';
+
+interface SwotItemInput {
+  id: string;
+  text: string;
+  impact?: string;
+}
+
+interface GeneratePlanRequest {
+  projectName?: string;
+  swot?: Record<SwotQuadrant, SwotItemInput[]>;
+  targetItem?: {
+    quadrant: SwotQuadrant;
+    item: SwotItemInput;
+  };
+  existingActionTitles?: string[];
+}
+
+interface RawGeneratedAction {
+  swotId: string;
+  swotType: SwotQuadrant;
+  what: string;
+  why: string;
+  where: string;
+  when: string;
+  who: string;
+  how: string;
+  howMuch: number;
+  phase: PdcaPhase;
+  kpiTarget: string;
+  checkNotes: string;
+  actNotes: string;
+}
+
+const VALID_QUADRANTS: SwotQuadrant[] = [
+  'strengths',
+  'weaknesses',
+  'opportunities',
+  'threats',
+];
+
+const VALID_PHASES: PdcaPhase[] = ['Plan', 'Do', 'Check', 'Act'];
+
+const QUADRANT_LABELS: Record<SwotQuadrant, string> = {
+  strengths: 'Força (Interno · Positivo)',
+  weaknesses: 'Fraqueza (Interno · Negativo)',
+  opportunities: 'Oportunidade (Externo · Positivo)',
+  threats: 'Ameaça (Externo · Negativo)',
+};
+
+function getAiClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw Object.assign(
+      new Error(
+        'Chave da API Gemini não configurada. Verifique GEMINI_API_KEY em Settings > Secrets.'
+      ),
+      { statusCode: 503 }
+    );
+  }
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
+}
+
+function isValidIsoDate(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+function addDaysIso(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function extractHttpStatus(err: unknown): number {
+  if (err && typeof err === 'object') {
+    const e = err as { statusCode?: number; status?: number; code?: number };
+    if (typeof e.statusCode === 'number') return e.statusCode;
+    if (typeof e.status === 'number') return e.status;
+    if (typeof e.code === 'number' && e.code >= 400 && e.code < 600) return e.code;
+  }
+  return 500;
+}
+
+function formatFriendlyError(err: unknown): { status: number; message: string } {
+  const status = extractHttpStatus(err);
+  const rawMessage = err instanceof Error ? err.message : String(err);
+
+  if (status === 503) {
+    return { status: 503, message: rawMessage };
+  }
+  if (
+    status === 403 ||
+    rawMessage.includes('API_KEY_INVALID') ||
+    rawMessage.includes('PERMISSION_DENIED')
+  ) {
+    return {
+      status: 403,
+      message:
+        'Permissão negada ou chave da API inválida. Verifique sua chave em Settings > Secrets.',
+    };
+  }
+  if (status === 429 || rawMessage.includes('RESOURCE_EXHAUSTED')) {
+    return {
+      status: 429,
+      message: 'Limite de requisições atingido no momento. Tente novamente em alguns instantes.',
+    };
+  }
+  return {
+    status: status >= 400 && status < 600 ? status : 500,
+    message: 'Não foi possível gerar o plano de ação automaticamente. Tente novamente.',
+  };
+}
+
+async function createServer() {
+  const app = express();
+  app.use(express.json({ limit: '1mb' }));
+
+  app.post('/api/generate-plan', async (req, res) => {
+    try {
+      const body = (req.body || {}) as GeneratePlanRequest;
+      const projectName = (body.projectName || 'Projeto Estratégico').trim();
+      const swot = body.swot;
+      const targetItem = body.targetItem;
+      const existingActionTitles = Array.isArray(body.existingActionTitles)
+        ? body.existingActionTitles.filter((t): t is string => typeof t === 'string')
+        : [];
+
+      if (!swot || typeof swot !== 'object') {
+        res.status(400).json({ error: 'Dados da Matriz SWOT inválidos.' });
+        return;
+      }
+
+      const validItemMap = new Map<string, { quadrant: SwotQuadrant; item: SwotItemInput }>();
+      for (const q of VALID_QUADRANTS) {
+        const list = Array.isArray(swot[q]) ? swot[q] : [];
+        for (const item of list) {
+          if (item && typeof item.id === 'string' && typeof item.text === 'string' && item.text.trim()) {
+            validItemMap.set(item.id, { quadrant: q, item });
+          }
+        }
+      }
+
+      if (targetItem) {
+        if (
+          !VALID_QUADRANTS.includes(targetItem.quadrant) ||
+          !targetItem.item?.id ||
+          !targetItem.item?.text?.trim()
+        ) {
+          res.status(400).json({ error: 'Item SWOT alvo inválido.' });
+          return;
+        }
+        validItemMap.set(targetItem.item.id, {
+          quadrant: targetItem.quadrant,
+          item: targetItem.item,
+        });
+      }
+
+      if (validItemMap.size === 0) {
+        res.status(400).json({
+          error: 'Cadastre pelo menos um item na Matriz SWOT antes de gerar o plano.',
+        });
+        return;
+      }
+
+      const todayIso = new Date().toISOString().slice(0, 10);
+
+      const swotSummary = VALID_QUADRANTS.map((q) => {
+        const list = Array.isArray(swot[q]) ? swot[q] : [];
+        const lines = list.map(
+          (i) => `  - [id="${i.id}"] (Impacto ${i.impact || 'Médio'}): ${i.text}`
+        );
+        return `${QUADRANT_LABELS[q]}:\n${lines.length > 0 ? lines.join('\n') : '  (vazio)'}`;
+      }).join('\n\n');
+
+      const prompt = targetItem
+        ? [
+            `Projeto: ${projectName}`,
+            `Data de hoje: ${todayIso}`,
+            '',
+            'Contexto completo da Matriz SWOT:',
+            swotSummary,
+            '',
+            `Gere exatamente 1 ação 5W2H + Ciclo PDCA altamente específica e prática para o item foco abaixo:`,
+            `- Quadrante: ${targetItem.quadrant} (${QUADRANT_LABELS[targetItem.quadrant]})`,
+            `- ID obrigatório (swotId): "${targetItem.item.id}"`,
+            `- Impacto: ${targetItem.item.impact || 'Médio'}`,
+            `- Descrição: "${targetItem.item.text}"`,
+            existingActionTitles.length > 0
+              ? `\nEvite repetir ações já existentes: ${existingActionTitles.join('; ')}`
+              : '',
+          ].join('\n')
+        : [
+            `Projeto: ${projectName}`,
+            `Data de hoje: ${todayIso}`,
+            '',
+            'Matriz SWOT completa:',
+            swotSummary,
+            '',
+            `Gere um plano de ação completo 5W2H + Ciclo PDCA cobrindo os itens da Matriz SWOT (1 ação concreta por item SWOT listado, priorizando itens de Impacto Alto com prazos mais curtos).`,
+            existingActionTitles.length > 0
+              ? `Evite duplicar ações já cadastradas: ${existingActionTitles.join('; ')}`
+              : '',
+          ].join('\n');
+
+      const systemInstruction = [
+        'Você é um consultor sênior de gestão estratégica especialista em Matriz SWOT, Plano de Ação 5W2H e Ciclo PDCA.',
+        'Responda estritamente em português do Brasil (pt-BR) seguindo exatamente o JSON Schema fornecido.',
+        'Regras obrigatórias:',
+        '1. Cada ação deve referenciar um swotId e swotType EXATOS fornecidos na entrada.',
+        '2. Estratégia por quadrante: Forças = potencializar/escalar; Fraquezas = corrigir/estruturar; Oportunidades = capturar/converter; Ameaças = mitigar/proteger.',
+        '3. "what": ação objetiva iniciada por verbo no infinitivo.',
+        '4. "why": meta clara e mensurável (ex: aumentar em X%, reduzir tempo para Y).',
+        '5. "where": canal, setor, sistema ou processo onde será executada.',
+        '6. "when": data realista no formato YYYY-MM-DD, sempre posterior à data de hoje (entre 7 e 60 dias).',
+        '7. "who": cargo ou área responsável sugerida (ex: Líder Comercial, Marketing, Operações).',
+        '8. "how": passos práticos e diretos de implementação (1 a 2 frases).',
+        '9. "howMuch": estimativa numérica realista de investimento em Reais (BRL), número >= 0 (pode ser 0 se for custo interno).',
+        '10. "phase": use "Plan" para iniciar o ciclo PDCA de forma estruturada.',
+        '11. "kpiTarget": indicador quantitativo objetivo para acompanhar na fase Check.',
+        '12. "checkNotes": critério prático de verificação e frequência de medição para a fase Check.',
+        '13. "actNotes": plano de padronização caso a meta seja batida ou ajuste corretivo caso haja desvio (fase Act).',
+      ].join('\n');
+
+      const ai = getAiClient();
+
+      const executeCall = async () =>
+        ai.interactions.create({
+          model: 'gemini-4-hydrogen',
+          input: prompt,
+          system_instruction: systemInstruction,
+          generation_config: {
+            thinking_level: 'low',
+          },
+          store: false,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                actions: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      swotId: { type: 'string' },
+                      swotType: {
+                        type: 'string',
+                        enum: ['strengths', 'weaknesses', 'opportunities', 'threats'],
+                      },
+                      what: { type: 'string' },
+                      why: { type: 'string' },
+                      where: { type: 'string' },
+                      when: { type: 'string' },
+                      who: { type: 'string' },
+                      how: { type: 'string' },
+                      howMuch: { type: 'number' },
+                      phase: {
+                        type: 'string',
+                        enum: ['Plan', 'Do', 'Check', 'Act'],
+                      },
+                      kpiTarget: { type: 'string' },
+                      checkNotes: { type: 'string' },
+                      actNotes: { type: 'string' },
+                    },
+                    required: [
+                      'swotId',
+                      'swotType',
+                      'what',
+                      'why',
+                      'where',
+                      'when',
+                      'who',
+                      'how',
+                      'howMuch',
+                      'phase',
+                      'kpiTarget',
+                      'checkNotes',
+                      'actNotes',
+                    ],
+                  },
+                },
+              },
+              required: ['actions'],
+            },
+          },
+        });
+
+      let interaction;
+      try {
+        interaction = await executeCall();
+      } catch (firstErr) {
+        const status = extractHttpStatus(firstErr);
+        if (status >= 500) {
+          await new Promise((r) => setTimeout(r, 800));
+          interaction = await executeCall();
+        } else {
+          throw firstErr;
+        }
+      }
+
+      const rawText = interaction.output_text?.trim();
+      if (!rawText) {
+        res.status(502).json({ error: 'A IA retornou uma resposta vazia. Tente novamente.' });
+        return;
+      }
+
+      const parsed = JSON.parse(rawText) as { actions?: RawGeneratedAction[] };
+      const rawActions = Array.isArray(parsed.actions) ? parsed.actions : [];
+
+      const sanitized = rawActions
+        .filter((a) => a && typeof a.what === 'string' && a.what.trim())
+        .map((a, idx) => {
+          const matched = validItemMap.get(a.swotId);
+          const fallbackTarget = targetItem
+            ? { quadrant: targetItem.quadrant, id: targetItem.item.id }
+            : null;
+          const resolvedSwotId = matched ? a.swotId : fallbackTarget?.id || '';
+          const resolvedSwotType = matched
+            ? matched.quadrant
+            : VALID_QUADRANTS.includes(a.swotType)
+              ? a.swotType
+              : fallbackTarget?.quadrant || '';
+
+          return {
+            swotId: resolvedSwotId,
+            swotType: resolvedSwotType,
+            what: a.what.trim(),
+            why: (a.why || '').trim() || 'Atingir objetivo estratégico vinculado à Matriz SWOT',
+            where: (a.where || '').trim(),
+            when: isValidIsoDate(a.when) ? a.when : addDaysIso(14 + idx * 7),
+            who: (a.who || '').trim(),
+            how: (a.how || '').trim(),
+            howMuch: Math.max(0, Number(a.howMuch) || 0),
+            status: 'Não iniciado' as const,
+            phase: VALID_PHASES.includes(a.phase) ? a.phase : ('Plan' as const),
+            cycle: 1,
+            kpiTarget: (a.kpiTarget || '').trim(),
+            kpiActual: '',
+            checkNotes: (a.checkNotes || '').trim(),
+            actNotes: (a.actNotes || '').trim(),
+            history: [],
+          };
+        });
+
+      res.json({ actions: sanitized });
+    } catch (err) {
+      console.error('Erro em /api/generate-plan:', err);
+      const friendly = formatFriendlyError(err);
+      res.status(friendly.status).json({ error: friendly.message });
+    }
+  });
+
+  const isProd = process.env.NODE_ENV === 'production';
+
+  if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.resolve(__dirname, 'dist');
+    app.use(express.static(distPath));
+    app.get('*', (_req, res) => {
+      const indexHtml = path.join(distPath, 'index.html');
+      if (fs.existsSync(indexHtml)) {
+        res.sendFile(indexHtml);
+      } else {
+        res.status(404).send('Build not found');
+      }
+    });
+  }
+
+  const PORT = Number(process.env.PORT) || 3000;
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+createServer();

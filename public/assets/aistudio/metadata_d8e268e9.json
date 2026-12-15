@@ -1,0 +1,6 @@
+{
+  "name": "DISC × SPIN — Guia Tático de Vendas Consultivas",
+  "description": "Plataforma interativa que integra o Modelo Comportamental DISC à metodologia SPIN Selling com diagnóstico de perfil, fluxograma tático e construtor de roteiros.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
