@@ -53,6 +53,11 @@ export async function generatePlanFromSwot(
   };
 
   if (!response.ok) {
+    if (!data.error && response.status === 404) {
+      throw new Error(
+        'A rota /api/generate-plan não está ativa neste servidor. Verifique o deploy da função serverless.'
+      );
+    }
     if (!data.error && (response.status === 504 || response.status === 502 || response.status === 408)) {
       throw new Error(
         'A geração demorou mais do que o esperado. Tente novamente em instantes.'

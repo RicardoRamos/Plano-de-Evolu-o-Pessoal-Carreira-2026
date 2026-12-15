@@ -61,11 +61,11 @@ const QUADRANT_LABELS: Record<SwotQuadrant, string> = {
 };
 
 function getAiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   if (!apiKey) {
     throw Object.assign(
       new Error(
-        'Chave da API Gemini não configurada. Verifique GEMINI_API_KEY em Settings > Secrets.'
+        'Chave da API Gemini não configurada no servidor. Adicione GEMINI_API_KEY nas Variáveis de Ambiente do projeto e faça um novo deploy.'
       ),
       { statusCode: 503 }
     );
