@@ -5,9 +5,12 @@ import {
   Compass,
   FileSpreadsheet,
   FileText,
+  Globe,
   Grid2x2,
   LayoutDashboard,
   ListChecks,
+  Lock,
+  LogIn,
   Menu,
   Moon,
   NotebookPen,
@@ -16,6 +19,7 @@ import {
   Printer,
   RefreshCw,
   RotateCcw,
+  ShieldCheck,
   SlidersHorizontal,
   Sun,
   Table2,
@@ -23,10 +27,13 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { AccessGateModal } from './components/AccessGateModal';
 import { Action5W2HView } from './components/Action5W2HView';
 import { ActionModal, type ActionFormData } from './components/ActionModal';
+import { AdminPanelModal } from './components/AdminPanelModal';
 import { ConfirmModal, type ConfirmDialogState } from './components/ConfirmModal';
 import { DashboardView } from './components/DashboardView';
+import { LandingPageView } from './components/landing/LandingPageView';
 import { MarkdownModal } from './components/MarkdownModal';
 import { PdcaModal, type PdcaUpdatePayload } from './components/PdcaModal';
 import { PdcaView } from './components/PdcaView';
@@ -35,6 +42,7 @@ import { DiagnosticView } from './components/disc/DiagnosticView';
 import { ExplorerView } from './components/disc/ExplorerView';
 import { MatrixView } from './components/disc/MatrixView';
 import { PlaybookView } from './components/disc/PlaybookView';
+import { useAuthAccess } from './contexts/AuthAccessContext';
 import { DISC_ORDER } from './data/discSpinData';
 import {
   getEmptyState,
@@ -75,6 +83,13 @@ import {
   buildActionDraftFromPlaybook,
   buildPersonalOptimizationBundle,
 } from './utils/playbookBridge';
+import { resolveInitialSurface, type AppSurface } from './utils/landingLogic';
+import {
+  GATED_FEATURE_INFO,
+  getFirstAllowedTab,
+  getTabGatedFeature,
+  type GatedFeature,
+} from './utils/accessControl';
 
 const THEME_STORAGE_KEY = 'matriz_theme_preference';
 const AUTO_GEN_STORAGE_KEY = 'matriz_auto_generate_swot';
@@ -320,18 +335,90 @@ function loadModeWorkspace(mode: AppMode): ModeWorkspace {
 }
 
 export default function App() {
-  const [appMode, setAppMode] = useState<AppMode>(loadInitialMode);
+  const {
+    user,
+    isAdmin,
+    accessStatus,
+    permissions,
+    canUseAi,
+    canExport,
+    isFullyLocked,
+    canAccessTab,
+  } = useAuthAccess();
+
+  const initialRoute = useMemo(
+    () =>
+      typeof window !== 'undefined'
+        ? resolveInitialSurface(window.location.pathname, window.location.search)
+        : { surface: 'app' as AppSurface, requestedMode: null },
+    [],
+  );
+
+  const [activeSurface, setActiveSurface] = useState<AppSurface>(initialRoute.surface);
+  const [accessGateModal, setAccessGateModal] = useState<{
+    open: boolean;
+    feature: GatedFeature | null;
+  }>({ open: false, feature: null });
+  const [adminPanelOpen, setAdminPanelOpen] = useState(false);
+
+  const openAccessGate = (feature: GatedFeature | null) => {
+    setMobileMenuOpen(false);
+    setAccessGateModal({ open: true, feature });
+  };
+  const [appMode, setAppMode] = useState<AppMode>(
+    () => initialRoute.requestedMode ?? loadInitialMode(),
+  );
   const [workspaces, setWorkspaces] = useState<Record<AppMode, ModeWorkspace>>(() => ({
     personal: loadModeWorkspace('personal'),
     commercial: loadModeWorkspace('commercial'),
   }));
   const [isDark, setIsDark] = useState<boolean>(loadInitialTheme);
   const [autoGenerateOnAdd, setAutoGenerateOnAdd] = useState<boolean>(loadInitialAutoGenerate);
-  const [activeTab, setActiveTab] = useState<TabId>(() =>
-    loadInitialMode() === 'personal' ? 'disc-diagnostic' : 'swot',
-  );
+  const [activeTab, setActiveTab] = useState<TabId>(() => {
+    const startMode = initialRoute.requestedMode ?? loadInitialMode();
+    return startMode === 'personal' ? 'disc-diagnostic' : 'swot';
+  });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const next = resolveInitialSurface(window.location.pathname, window.location.search);
+      setActiveSurface(next.surface);
+      if (next.requestedMode) {
+        setAppMode(next.requestedMode);
+        setActiveTab(next.requestedMode === 'personal' ? 'disc-diagnostic' : 'swot');
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const handleEnterApp = (mode?: AppMode) => {
+    if (mode) {
+      setAppMode(mode);
+      setActiveTab(mode === 'personal' ? 'disc-diagnostic' : 'swot');
+    }
+    setActiveSurface('app');
+    try {
+      const nextUrl = mode ? `/?mode=${mode}` : '/';
+      window.history.pushState({}, '', nextUrl);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    } catch {
+      // Ignore history API restrictions
+    }
+  };
+
+  const handleOpenLanding = () => {
+    setMobileMenuOpen(false);
+    setActiveSurface('landing');
+    try {
+      window.history.pushState({}, '', '/vendas');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    } catch {
+      // Ignore history API restrictions
+    }
+  };
 
   const currentWorkspace = workspaces[appMode];
   const state = currentWorkspace.strategy;
@@ -644,6 +731,10 @@ export default function App() {
   };
 
   const handleGenerateFullPlan = (mode: FullGenerateMode) => {
+    if (!canUseAi) {
+      openAccessGate('ai-plan');
+      return;
+    }
     if (mode === 'replace' && state.actions.length > 0) {
       setConfirmDialog({
         title: 'Recriar Plano 5W2H e Ciclo PDCA?',
@@ -681,7 +772,7 @@ export default function App() {
       },
     }));
 
-    if (autoGenerateOnAdd) {
+    if (autoGenerateOnAdd && canUseAi) {
       showToast('Item SWOT salvo. Gerando 5W2H e PDCA...');
       void runItemAutoGeneration(
         quadrant,
@@ -689,6 +780,8 @@ export default function App() {
         nextSwot,
         state.actions.map((a) => a.what)
       );
+    } else if (autoGenerateOnAdd && !canUseAi) {
+      showToast('Item salvo na SWOT. Geração com IA disponível após liberação de acesso.');
     } else {
       showToast('Item adicionado à Matriz SWOT.');
     }
@@ -727,6 +820,10 @@ export default function App() {
   };
 
   const handleGenerate5W2HManual = (swotType: SwotQuadrant, swotId: string) => {
+    if (!permissions.allowW5h2) {
+      openAccessGate('module-5w2h');
+      return;
+    }
     setActiveTab('5w2h');
     setEditingAction(null);
     setPrefillSwot({ swotType, swotId });
@@ -734,6 +831,10 @@ export default function App() {
   };
 
   const handleGenerateItemAuto = (quadrant: SwotQuadrant, item: SwotItem) => {
+    if (!canUseAi) {
+      openAccessGate('ai-plan');
+      return;
+    }
     void runItemAutoGeneration(
       quadrant,
       item,
@@ -744,12 +845,20 @@ export default function App() {
 
   // Handlers — 5W2H Actions
   const handleOpenCreateAction = () => {
+    if (!permissions.allowW5h2) {
+      openAccessGate('module-5w2h');
+      return;
+    }
     setEditingAction(null);
     setPrefillSwot(null);
     setActionModalOpen(true);
   };
 
   const handleOpenEditAction = (action: Action5W2H) => {
+    if (!permissions.allowW5h2) {
+      openAccessGate('module-5w2h');
+      return;
+    }
     setEditingAction(action);
     setPrefillSwot(null);
     setActionModalOpen(true);
@@ -871,6 +980,10 @@ export default function App() {
 
   // Handlers — Exports & Reset
   const handleExportExcel = () => {
+    if (!canExport) {
+      openAccessGate('export-excel');
+      return;
+    }
     const res = exportToExcel(state);
     if (res.ok) {
       showToast('Arquivo Excel (.xlsx) gerado com 3 abas.');
@@ -881,17 +994,29 @@ export default function App() {
   };
 
   const handleExportCSV = () => {
+    if (!canExport) {
+      openAccessGate('export-csv');
+      return;
+    }
     exportToCSV(state);
     showToast('Arquivo CSV (.csv) baixado.');
     setMobileMenuOpen(false);
   };
 
   const handleOpenMarkdown = () => {
+    if (!canExport) {
+      openAccessGate('export-markdown');
+      return;
+    }
     setMarkdownModalOpen(true);
     setMobileMenuOpen(false);
   };
 
   const handlePrint = () => {
+    if (!canExport) {
+      openAccessGate('export-pdf');
+      return;
+    }
     setMobileMenuOpen(false);
     window.setTimeout(() => window.print(), 80);
   };
@@ -900,7 +1025,11 @@ export default function App() {
     if (nextMode === appMode) return;
     setAppMode(nextMode);
     setGenerationError(null);
-    setActiveTab(nextMode === 'personal' ? 'disc-diagnostic' : 'swot');
+    const preferredTab: TabId = nextMode === 'personal' ? 'disc-diagnostic' : 'swot';
+    const nextTab = canAccessTab(preferredTab)
+      ? preferredTab
+      : (getFirstAllowedTab(permissions, nextMode) ?? preferredTab);
+    setActiveTab(nextTab);
     setMobileMenuOpen(false);
     showToast(
       nextMode === 'personal'
@@ -956,6 +1085,10 @@ export default function App() {
 
   // Handlers — DISC x SPIN
   const handleCreatePlaybook = (profileKey?: DiscKey, contextNote?: string) => {
+    if (!permissions.allowSpin) {
+      openAccessGate('module-spin');
+      return;
+    }
     const targetProfile = profileKey ?? selectedDiscProfile;
     const profiles = getDiscProfilesByMode(appMode);
     const nextPb = createDefaultPlaybook(
@@ -977,6 +1110,10 @@ export default function App() {
   };
 
   const handleOpenPlaybookForProfile = (profileKey: DiscKey) => {
+    if (!permissions.allowSpin) {
+      openAccessGate('module-spin');
+      return;
+    }
     const matching = playbooks.find((pb) => pb.profile === profileKey);
     if (matching) {
       setActivePlaybookId(matching.id);
@@ -1096,6 +1233,10 @@ export default function App() {
     playbook: SavedPlaybook | null,
     secondaryProfile?: DiscKey | null,
   ) => {
+    if (!permissions.allowSwot) {
+      openAccessGate('module-swot');
+      return;
+    }
     const bundle = buildPersonalOptimizationBundle(
       state,
       profileKey,
@@ -1103,7 +1244,9 @@ export default function App() {
       secondaryProfile ?? null,
     );
 
-    if (bundle.totalSwotAdded > 0 || bundle.totalActionsAdded > 0) {
+    const actionsToAdd = permissions.allowW5h2 ? bundle.addedActions : [];
+
+    if (bundle.totalSwotAdded > 0 || actionsToAdd.length > 0) {
       setState((prev) => ({
         ...prev,
         swot: {
@@ -1115,13 +1258,15 @@ export default function App() {
           ],
           threats: [...prev.swot.threats, ...bundle.addedSwotByQuadrant.threats],
         },
-        actions: [...prev.actions, ...bundle.addedActions],
+        actions: [...prev.actions, ...actionsToAdd],
       }));
       showToast(
-        `Otimização aplicada: +${bundle.totalSwotAdded} itens na SWOT e +${bundle.totalActionsAdded} ações no 5W2H/PDCA.`,
+        permissions.allowW5h2
+          ? `Otimização aplicada: +${bundle.totalSwotAdded} itens na SWOT e +${actionsToAdd.length} ações no 5W2H/PDCA.`
+          : `Otimização aplicada na SWOT (+${bundle.totalSwotAdded} itens). Plano 5W2H e PDCA disponíveis após liberação de acesso.`,
       );
     } else {
-      showToast('Sua SWOT e Plano 5W2H já estão sincronizados com este perfil e reflexão.');
+      showToast('Sua Matriz SWOT já está sincronizada com este perfil e reflexão.');
     }
 
     setSelectedDiscProfile(profileKey);
@@ -1148,6 +1293,10 @@ export default function App() {
   };
 
   const handleSendPlaybookTo5W2H = (playbook: SavedPlaybook) => {
+    if (!permissions.allowW5h2) {
+      openAccessGate('module-5w2h');
+      return;
+    }
     const firstOpportunityId = state.swot.opportunities[0]?.id ?? '';
     const draft = buildActionDraftFromPlaybook(playbook, {
       swotId: firstOpportunityId,
@@ -1262,6 +1411,10 @@ export default function App() {
     : [...strategyNavItems, ...discNavItems];
 
   const handleSelectTab = (tab: TabId) => {
+    if (!canAccessTab(tab)) {
+      openAccessGate(getTabGatedFeature(tab));
+      return;
+    }
     setActiveTab(tab);
     setMobileMenuOpen(false);
   };
@@ -1349,7 +1502,8 @@ export default function App() {
             </p>
             {group.items.map((item) => {
               const Icon = item.icon;
-              const isActive = activeTab === item.id;
+              const isLocked = !canAccessTab(item.id);
+              const isActive = activeTab === item.id && !isLocked;
               return (
                 <button
                   key={item.id}
@@ -1358,7 +1512,9 @@ export default function App() {
                   className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 text-[13px] font-medium rounded-lg transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
+                      : isLocked
+                        ? 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
@@ -1371,7 +1527,12 @@ export default function App() {
                     />
                     <span className="truncate whitespace-nowrap">{item.label}</span>
                   </span>
-                  {item.badgeText ? (
+                  {isLocked ? (
+                    <Lock
+                      className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0"
+                      aria-hidden="true"
+                    />
+                  ) : item.badgeText ? (
                     <span
                       className={`text-[11px] font-mono tabular-nums shrink-0 ${
                         isActive
@@ -1401,39 +1562,51 @@ export default function App() {
         {/* Exportação */}
         <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800 space-y-0.5">
           <p className="px-3 pb-0.5 text-[11px] font-medium text-slate-400 dark:text-slate-500">
-            Exportar
+            Exportar {!canExport ? '· Requer liberação' : ''}
           </p>
           <button
             type="button"
             onClick={handleExportExcel}
-            className="w-full flex items-center gap-2.5 px-3 py-1.5 text-[13px] font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-[13px] font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
-            <FileSpreadsheet className="w-4 h-4 shrink-0" />
-            Excel (.xlsx)
+            <span className="flex items-center gap-2.5">
+              <FileSpreadsheet className="w-4 h-4 shrink-0" />
+              Excel (.xlsx)
+            </span>
+            {!canExport && <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />}
           </button>
           <button
             type="button"
             onClick={handleExportCSV}
-            className="w-full flex items-center gap-2.5 px-3 py-1.5 text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
-            <FileText className="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500" />
-            CSV (.csv)
+            <span className="flex items-center gap-2.5">
+              <FileText className="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500" />
+              CSV (.csv)
+            </span>
+            {!canExport && <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />}
           </button>
           <button
             type="button"
             onClick={handleOpenMarkdown}
-            className="w-full flex items-center gap-2.5 px-3 py-1.5 text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
-            <FileText className="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500" />
-            Markdown (.md)
+            <span className="flex items-center gap-2.5">
+              <FileText className="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500" />
+              Markdown (.md)
+            </span>
+            {!canExport && <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />}
           </button>
           <button
             type="button"
             onClick={handlePrint}
-            className="w-full flex items-center gap-2.5 px-3 py-1.5 text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Printer className="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500" />
-            Imprimir / PDF
+            <span className="flex items-center gap-2.5">
+              <Printer className="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500" />
+              Imprimir / PDF
+            </span>
+            {!canExport && <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />}
           </button>
         </div>
 
@@ -1475,14 +1648,40 @@ export default function App() {
         </div>
       </div>
 
-      {/* Rodapé discreto da sidebar */}
-      <div className="px-5 py-2.5 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-400 dark:text-slate-500 shrink-0">
-        {isPersonalMode
-          ? 'Análise Pessoal · DISC + SPIN → PDCA'
-          : 'Comercial · SWOT · 5W2H · PDCA · DISC'}
+      {/* Rodapé discreto da sidebar com acesso ao Guia de Uso */}
+      <div className="px-3 py-2 border-t border-slate-200 dark:border-slate-800 shrink-0">
+        <button
+          type="button"
+          onClick={handleOpenLanding}
+          className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-indigo-700 dark:hover:text-indigo-300 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+        >
+          <span className="flex items-center gap-2 min-w-0">
+            <Globe className="w-3.5 h-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
+            <span className="truncate">Guia de Uso</span>
+          </span>
+          <span className="text-[11px] text-slate-400 dark:text-slate-500 shrink-0">↗</span>
+        </button>
       </div>
     </div>
   );
+
+  if (activeSurface === 'landing') {
+    return (
+      <>
+        <LandingPageView
+          isDark={isDark}
+          onToggleTheme={toggleTheme}
+          onEnterApp={handleEnterApp}
+          onOpenAdminPanel={isAdmin ? () => setAdminPanelOpen(true) : undefined}
+        />
+        <AdminPanelModal
+          isOpen={adminPanelOpen}
+          onClose={() => setAdminPanelOpen(false)}
+          onNotify={showToast}
+        />
+      </>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex transition-colors duration-150">
@@ -1541,6 +1740,43 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setAdminPanelOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Painel Admin</span>
+                <span className="sm:hidden">Admin</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => openAccessGate(null)}
+              aria-label={user ? 'Gerenciar conta e acesso' : 'Entrar com Google'}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {user ? (
+                <>
+                  <User className="w-3.5 h-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                  <span className="hidden md:inline max-w-[120px] truncate">
+                    {accessStatus === 'approved'
+                      ? user.displayName?.split(' ')[0] || 'Liberado'
+                      : accessStatus === 'blocked'
+                        ? 'Bloqueado'
+                        : 'Aguardando'}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <LogIn className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Entrar</span>
+                </>
+              )}
+            </button>
+
             <button
               type="button"
               onClick={toggleTheme}
@@ -1555,31 +1791,40 @@ export default function App() {
               )}
             </button>
 
-            {isDiscSection ? (
-              <button
-                type="button"
-                onClick={() => handleCreatePlaybook()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Plus className="w-4 h-4" />
-                <span className="hidden sm:inline">
-                  {isPersonalMode ? 'Nova Reflexão SPIN' : 'Novo Roteiro SPIN'}
-                </span>
-                <span className="sm:hidden">
-                  {isPersonalMode ? 'Nova Reflexão' : 'Novo Roteiro'}
-                </span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleOpenCreateAction}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Plus className="w-4 h-4" />
-                <span className="hidden sm:inline">Nova Ação 5W2H</span>
-                <span className="sm:hidden">Nova Ação</span>
-              </button>
-            )}
+            {!isFullyLocked &&
+              (isDiscSection ? (
+                <button
+                  type="button"
+                  onClick={() => handleCreatePlaybook()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  {!permissions.allowSpin ? (
+                    <Lock className="w-3.5 h-3.5" />
+                  ) : (
+                    <Plus className="w-4 h-4" />
+                  )}
+                  <span className="hidden sm:inline">
+                    {isPersonalMode ? 'Nova Reflexão SPIN' : 'Novo Roteiro SPIN'}
+                  </span>
+                  <span className="sm:hidden">
+                    {isPersonalMode ? 'Nova Reflexão' : 'Novo Roteiro'}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleOpenCreateAction}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  {!permissions.allowW5h2 ? (
+                    <Lock className="w-3.5 h-3.5" />
+                  ) : (
+                    <Plus className="w-4 h-4" />
+                  )}
+                  <span className="hidden sm:inline">Nova Ação 5W2H</span>
+                  <span className="sm:hidden">Nova Ação</span>
+                </button>
+              ))}
           </div>
         </header>
 
@@ -1593,24 +1838,29 @@ export default function App() {
           </div>
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
             {mobileQuickNavItems.map((item) => {
-              const isActive = activeTab === item.id;
+              const isLocked = !canAccessTab(item.id);
+              const isActive = activeTab === item.id && !isLocked;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  onClick={() => handleSelectTab(item.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isActive
                       ? 'bg-indigo-600 text-white'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      : isLocked
+                        ? 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
+                  {isLocked && <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />}
                   {item.shortLabel}
-                  {item.badgeText
-                    ? ` (${item.badgeText})`
-                    : typeof item.count === 'number'
-                      ? ` (${item.count})`
-                      : ''}
+                  {!isLocked &&
+                    (item.badgeText
+                      ? ` (${item.badgeText})`
+                      : typeof item.count === 'number'
+                        ? ` (${item.count})`
+                        : '')}
                 </button>
               );
             })}
@@ -1633,7 +1883,7 @@ export default function App() {
         {/* Viewport Principal */}
         <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
           {/* Trilha guiada de 5 etapas exclusiva do Modo Análise Pessoal */}
-          {isPersonalMode && (
+          {isPersonalMode && !isFullyLocked && (
             <nav
               aria-label="Trilha guiada de análise pessoal"
               className="no-print bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5"
@@ -1673,7 +1923,8 @@ export default function App() {
                     done: completedActionsCount > 0,
                   },
                 ].map((s, idx) => {
-                  const isCurrent = activeTab === s.tab;
+                  const stepLocked = !canAccessTab(s.tab);
+                  const isCurrent = activeTab === s.tab && !stepLocked;
                   return (
                     <button
                       key={s.tab}
@@ -1684,7 +1935,9 @@ export default function App() {
                       } ${
                         isCurrent
                           ? 'border-indigo-500 dark:border-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/50'
-                          : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                          : stepLocked
+                            ? 'border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/50'
+                            : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1.5">
@@ -1692,20 +1945,29 @@ export default function App() {
                           className={`text-xs font-bold ${
                             isCurrent
                               ? 'text-indigo-700 dark:text-indigo-300'
-                              : 'text-slate-800 dark:text-slate-200'
+                              : stepLocked
+                                ? 'text-slate-500 dark:text-slate-400'
+                                : 'text-slate-800 dark:text-slate-200'
                           }`}
                         >
                           {s.step}
                         </span>
-                        {s.done && (
-                          <CheckCircle2
-                            className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                        {stepLocked ? (
+                          <Lock
+                            className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0"
                             aria-hidden="true"
                           />
+                        ) : (
+                          s.done && (
+                            <CheckCircle2
+                              className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                              aria-hidden="true"
+                            />
+                          )
                         )}
                       </div>
                       <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                        {s.meta}
+                        {stepLocked ? 'Requer liberação' : s.meta}
                       </p>
                     </button>
                   );
@@ -1714,126 +1976,205 @@ export default function App() {
             </nav>
           )}
 
-          <div className={activeTab === 'swot' ? 'block' : 'hidden print-only'}>
-            <SwotView
-              mode={appMode}
-              state={state}
-              autoGenerateOnAdd={autoGenerateOnAdd}
-              isGeneratingFull={isGeneratingFull}
-              generatingItemIds={generatingItemIds}
-              generationError={generationError}
-              onDismissError={() => setGenerationError(null)}
-              onToggleAutoGenerate={setAutoGenerateOnAdd}
-              onAddItem={handleAddSwotItem}
-              onUpdateItem={handleUpdateSwotItem}
-              onDeleteItem={handleDeleteSwotItem}
-              onGenerate5W2HManual={handleGenerate5W2HManual}
-              onGenerateItemAuto={handleGenerateItemAuto}
-              onGenerateFullPlan={handleGenerateFullPlan}
-              onNavigate={handleSelectTab}
-            />
-          </div>
+          {isFullyLocked || !canAccessTab(activeTab) ? (
+            (() => {
+              const lockFeature = isFullyLocked
+                ? 'workspace-all'
+                : getTabGatedFeature(activeTab);
+              const lockMeta = GATED_FEATURE_INFO[lockFeature];
+              const fallbackTab = !isFullyLocked
+                ? getFirstAllowedTab(permissions, appMode)
+                : null;
+              return (
+                <section className="max-w-xl mx-auto my-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center space-y-5 shadow-xs">
+                  <div className="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto">
+                    <Lock className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-2">
+                    <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
+                      {lockMeta.title}
+                    </h2>
+                    <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {lockMeta.description}
+                    </p>
+                  </div>
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => openAccessGate(lockFeature)}
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <LogIn className="w-4 h-4 shrink-0" />
+                      {user ? 'Ver status ou solicitar acesso' : 'Entrar com Google'}
+                    </button>
+                    {fallbackTab ? (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectTab(fallbackTab)}
+                        className="px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        Voltar para módulo aberto
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleOpenLanding}
+                        className="px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        Ler Guia de Uso
+                      </button>
+                    )}
+                  </div>
+                </section>
+              );
+            })()
+          ) : (
+            <>
+              {canAccessTab('swot') && (
+                <div className={activeTab === 'swot' ? 'block' : 'hidden print-only'}>
+                  <SwotView
+                    mode={appMode}
+                    state={state}
+                    autoGenerateOnAdd={autoGenerateOnAdd}
+                    isGeneratingFull={isGeneratingFull}
+                    generatingItemIds={generatingItemIds}
+                    generationError={generationError}
+                    onDismissError={() => setGenerationError(null)}
+                    onToggleAutoGenerate={setAutoGenerateOnAdd}
+                    onAddItem={handleAddSwotItem}
+                    onUpdateItem={handleUpdateSwotItem}
+                    onDeleteItem={handleDeleteSwotItem}
+                    onGenerate5W2HManual={handleGenerate5W2HManual}
+                    onGenerateItemAuto={handleGenerateItemAuto}
+                    onGenerateFullPlan={handleGenerateFullPlan}
+                    onNavigate={handleSelectTab}
+                  />
+                </div>
+              )}
 
-          <div
-            className={
-              activeTab === '5w2h' ? 'block' : 'hidden print-only print-break'
-            }
-          >
-            <Action5W2HView
-              mode={appMode}
-              state={state}
-              onCreateAction={handleOpenCreateAction}
-              onEditAction={handleOpenEditAction}
-              onDeleteAction={handleDeleteAction}
-              onQuickStatusChange={handleQuickStatusChange}
-            />
-          </div>
+              {canAccessTab('5w2h') && (
+                <div
+                  className={
+                    activeTab === '5w2h' ? 'block' : 'hidden print-only print-break'
+                  }
+                >
+                  <Action5W2HView
+                    mode={appMode}
+                    state={state}
+                    onCreateAction={handleOpenCreateAction}
+                    onEditAction={handleOpenEditAction}
+                    onDeleteAction={handleDeleteAction}
+                    onQuickStatusChange={handleQuickStatusChange}
+                  />
+                </div>
+              )}
 
-          <div
-            className={
-              activeTab === 'pdca' ? 'block' : 'hidden print-only print-break'
-            }
-          >
-            <PdcaView
-              mode={appMode}
-              state={state}
-              onMovePhase={handleMovePdcaPhase}
-              onOpenPdcaModal={(action) => setPdcaModalActionId(action.id)}
-              onStartNewCycle={handleStartNewPdcaCycle}
-            />
-          </div>
+              {canAccessTab('pdca') && (
+                <div
+                  className={
+                    activeTab === 'pdca' ? 'block' : 'hidden print-only print-break'
+                  }
+                >
+                  <PdcaView
+                    mode={appMode}
+                    state={state}
+                    onMovePhase={handleMovePdcaPhase}
+                    onOpenPdcaModal={(action) => setPdcaModalActionId(action.id)}
+                    onStartNewCycle={handleStartNewPdcaCycle}
+                  />
+                </div>
+              )}
 
-          <div
-            className={
-              activeTab === 'dashboard' ? 'block' : 'hidden print-only print-break'
-            }
-          >
-            <DashboardView
-              mode={appMode}
-              state={state}
-              playbooks={playbooks}
-              diagnosticPrimary={diagnosticSummary.primary}
-              isDark={isDark}
-              chartsVisible={activeTab === 'dashboard' || isPrinting}
-              onNavigate={handleSelectTab}
-            />
-          </div>
+              {canAccessTab('dashboard') && (
+                <div
+                  className={
+                    activeTab === 'dashboard' ? 'block' : 'hidden print-only print-break'
+                  }
+                >
+                  <DashboardView
+                    mode={appMode}
+                    state={state}
+                    playbooks={playbooks}
+                    diagnosticPrimary={diagnosticSummary.primary}
+                    isDark={isDark}
+                    chartsVisible={activeTab === 'dashboard' || isPrinting}
+                    onNavigate={handleSelectTab}
+                  />
+                </div>
+              )}
 
-          {activeTab === 'disc-explorer' && (
-            <ExplorerView
-              mode={appMode}
-              selectedProfile={selectedDiscProfile}
-              onSelectProfile={setSelectedDiscProfile}
-              activeStepIdx={activeSpinStepIdx}
-              onSelectStep={setActiveSpinStepIdx}
-              isDark={isDark}
-              onAddQuestionToPlaybook={handleAddQuestionToPlaybook}
-              onOpenPlaybook={handleOpenPlaybookForProfile}
-              onNotify={showToast}
-            />
-          )}
+              {activeTab === 'disc-explorer' && canAccessTab('disc-explorer') && (
+                <ExplorerView
+                  mode={appMode}
+                  selectedProfile={selectedDiscProfile}
+                  onSelectProfile={setSelectedDiscProfile}
+                  activeStepIdx={activeSpinStepIdx}
+                  onSelectStep={setActiveSpinStepIdx}
+                  isDark={isDark}
+                  onAddQuestionToPlaybook={handleAddQuestionToPlaybook}
+                  onOpenPlaybook={handleOpenPlaybookForProfile}
+                  onNotify={showToast}
+                />
+              )}
 
-          {activeTab === 'disc-matrix' && (
-            <MatrixView
-              mode={appMode}
-              selectedProfile={selectedDiscProfile}
-              onInspectProfile={handleInspectFromMatrix}
-            />
-          )}
+              {activeTab === 'disc-matrix' && canAccessTab('disc-matrix') && (
+                <MatrixView
+                  mode={appMode}
+                  selectedProfile={selectedDiscProfile}
+                  onInspectProfile={handleInspectFromMatrix}
+                />
+              )}
 
-          {activeTab === 'disc-diagnostic' && (
-            <DiagnosticView
-              mode={appMode}
-              isDark={isDark}
-              answers={diagnosticState.answers}
-              preferredTieProfile={diagnosticState.preferredTieProfile}
-              onSelectOption={handleSelectDiagnosticOption}
-              onSelectTieProfile={handleSelectDiagnosticTieProfile}
-              onReset={handleResetDiagnostic}
-              onApplyProfileToExplorer={handleApplyFromDiagnostic}
-              onCreatePlaybookForProfile={(p, note) => handleCreatePlaybook(p, note)}
-              onOptimizeSwotFromDiagnostic={handleOptimizeSwotFromDiagnostic}
-            />
-          )}
+              {activeTab === 'disc-diagnostic' && canAccessTab('disc-diagnostic') && (
+                <DiagnosticView
+                  mode={appMode}
+                  isDark={isDark}
+                  answers={diagnosticState.answers}
+                  preferredTieProfile={diagnosticState.preferredTieProfile}
+                  onSelectOption={handleSelectDiagnosticOption}
+                  onSelectTieProfile={handleSelectDiagnosticTieProfile}
+                  onReset={handleResetDiagnostic}
+                  onApplyProfileToExplorer={handleApplyFromDiagnostic}
+                  onCreatePlaybookForProfile={(p, note) => handleCreatePlaybook(p, note)}
+                  onOptimizeSwotFromDiagnostic={handleOptimizeSwotFromDiagnostic}
+                />
+              )}
 
-          {activeTab === 'disc-playbook' && (
-            <PlaybookView
-              mode={appMode}
-              playbooks={playbooks}
-              activePlaybookId={activePlaybookId}
-              onSelectPlaybook={setActivePlaybookId}
-              onCreatePlaybook={handleCreatePlaybook}
-              onUpdatePlaybook={handleUpdatePlaybook}
-              onDeletePlaybook={handleDeletePlaybook}
-              onSendPlaybookTo5W2H={handleSendPlaybookTo5W2H}
-              onOptimizeStrategyFromPlaybook={handleOptimizeStrategyFromPlaybook}
-              onNotify={showToast}
-            />
+              {activeTab === 'disc-playbook' && canAccessTab('disc-playbook') && (
+                <PlaybookView
+                  mode={appMode}
+                  canExport={canExport}
+                  onRequireExportAccess={() => openAccessGate('export-playbook-pdf')}
+                  playbooks={playbooks}
+                  activePlaybookId={activePlaybookId}
+                  onSelectPlaybook={setActivePlaybookId}
+                  onCreatePlaybook={handleCreatePlaybook}
+                  onUpdatePlaybook={handleUpdatePlaybook}
+                  onDeletePlaybook={handleDeletePlaybook}
+                  onSendPlaybookTo5W2H={handleSendPlaybookTo5W2H}
+                  onOptimizeStrategyFromPlaybook={handleOptimizeStrategyFromPlaybook}
+                  onNotify={showToast}
+                />
+              )}
+            </>
           )}
         </main>
       </div>
 
       {/* Modais */}
+      <AccessGateModal
+        isOpen={accessGateModal.open}
+        feature={accessGateModal.feature}
+        onClose={() => setAccessGateModal({ open: false, feature: null })}
+        onOpenGuide={handleOpenLanding}
+      />
+
+      <AdminPanelModal
+        isOpen={adminPanelOpen}
+        onClose={() => setAdminPanelOpen(false)}
+        onNotify={showToast}
+      />
+
       <ActionModal
         isOpen={actionModalOpen}
         swot={state.swot}

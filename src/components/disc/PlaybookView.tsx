@@ -24,6 +24,8 @@ import { exportPlaybookToPdf } from '../../utils/exportPlaybookPdf';
 
 interface PlaybookViewProps {
   mode?: AppMode;
+  canExport?: boolean;
+  onRequireExportAccess?: () => void;
   playbooks: SavedPlaybook[];
   activePlaybookId: string;
   onSelectPlaybook: (id: string) => void;
@@ -44,6 +46,8 @@ const PERSONAL_SWOT_LINK_LABEL: Record<SpinCode, string> = {
 
 export const PlaybookView: React.FC<PlaybookViewProps> = ({
   mode = 'commercial',
+  canExport = true,
+  onRequireExportAccess,
   playbooks,
   activePlaybookId,
   onSelectPlaybook,
@@ -201,6 +205,10 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({
   };
 
   const handleDownloadScript = () => {
+    if (!canExport) {
+      onRequireExportAccess?.();
+      return;
+    }
     const content = buildPlainTextScript();
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -221,6 +229,10 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({
   };
 
   const handleExportPdf = () => {
+    if (!canExport) {
+      onRequireExportAccess?.();
+      return;
+    }
     try {
       const filename = exportPlaybookToPdf(active, mode);
       setExportedPdf(true);

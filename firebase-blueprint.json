@@ -1,0 +1,226 @@
+{
+  "entities": {
+    "UserAccessProfile": {
+      "title": "UserAccessProfile",
+      "description": "Access control profile for an authenticated user in Hub Estratégico.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 200,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$",
+          "description": "Verified email address of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name shown in the workspace and admin panel."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "blocked"],
+          "description": "Partial-lock approval state controlled exclusively by admins."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"],
+          "description": "Role label; admin privileges are verified via bootstrapped email or admins collection."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional internal note recorded by an administrator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": ["uid", "email", "displayName", "status", "role", "notes", "createdAt", "updatedAt"]
+    },
+    "AccessRequest": {
+      "title": "AccessRequest",
+      "description": "Access approval request submitted by an authenticated user from the guide page or lock modal.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the requester."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Full name provided by the requester."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 200,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$",
+          "description": "Verified email address of the requester."
+        },
+        "whatsapp": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Optional WhatsApp number."
+        },
+        "interest": {
+          "type": "string",
+          "enum": ["personal", "commercial", "both"],
+          "description": "Primary usage mode requested."
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional usage context or note from the requester."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "description": "Review state managed by administrators."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the request was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": ["uid", "name", "email", "whatsapp", "interest", "message", "status", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Explicit administrator membership record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 200,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$",
+          "description": "Email address of the administrator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "AccessPolicyConfig": {
+      "title": "AccessPolicyConfig",
+      "description": "Global admin-controlled lock configuration specifying which modules remain open to unapproved visitors.",
+      "type": "object",
+      "properties": {
+        "allowDisc": {
+          "type": "boolean",
+          "description": "Whether DISC diagnostic, profile explorer, and 4x4 matrix are open without approval."
+        },
+        "allowSpin": {
+          "type": "boolean",
+          "description": "Whether SPIN playbooks and reflections are open without approval."
+        },
+        "allowSwot": {
+          "type": "boolean",
+          "description": "Whether manual SWOT matrix editing is open without approval."
+        },
+        "allowW5h2": {
+          "type": "boolean",
+          "description": "Whether 5W2H action plan module is open without approval."
+        },
+        "allowPdca": {
+          "type": "boolean",
+          "description": "Whether PDCA cycle board is open without approval."
+        },
+        "allowDashboard": {
+          "type": "boolean",
+          "description": "Whether analytics dashboard is open without approval."
+        },
+        "allowAi": {
+          "type": "boolean",
+          "description": "Whether AI automatic plan generation is open without approval."
+        },
+        "allowExport": {
+          "type": "boolean",
+          "description": "Whether Excel, CSV, Markdown, and PDF exports are open without approval."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest policy update."
+        }
+      },
+      "required": [
+        "allowDisc",
+        "allowSpin",
+        "allowSwot",
+        "allowW5h2",
+        "allowPdca",
+        "allowDashboard",
+        "allowAi",
+        "allowExport",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserAccessProfile"
+      },
+      "description": "Per-user access status profile (pending, approved, or blocked). Strictly private to owner or admin."
+    },
+    "/accessRequests/{requestId}": {
+      "schema": {
+        "$ref": "#/entities/AccessRequest"
+      },
+      "description": "Access approval requests keyed by requester UID. Readable by owner or admin; review status editable only by admin."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminRecord"
+      },
+      "description": "Administrator registry for RBAC lookups. Strictly readable and writable only by admins."
+    },
+    "/appSettings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/AccessPolicyConfig"
+      },
+      "description": "Global non-PII lock policy configuration stored at /appSettings/accessPolicy. Public single-doc get; admin-only writes."
+    }
+  }
+}
