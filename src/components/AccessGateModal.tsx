@@ -6,6 +6,7 @@ import {
   LogIn,
   LogOut,
   ShieldAlert,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import { useAuthAccess } from '../contexts/AuthAccessContext';
@@ -22,6 +23,7 @@ interface AccessGateModalProps {
   feature: GatedFeature | null;
   onClose: () => void;
   onOpenGuide: () => void;
+  onOpenAdminPanel?: () => void;
 }
 
 export function AccessGateModal({
@@ -29,9 +31,11 @@ export function AccessGateModal({
   feature,
   onClose,
   onOpenGuide,
+  onOpenAdminPanel,
 }: AccessGateModalProps) {
   const {
     user,
+    isAdmin,
     accessStatus,
     accessPolicy,
     myRequest,
@@ -53,14 +57,18 @@ export function AccessGateModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    setFormError(null);
+    setRequestSaved(false);
+    clearAuthError();
+  }, [isOpen, clearAuthError]);
+
+  useEffect(() => {
+    if (!isOpen) return;
     setName(myRequest?.name || user?.displayName || '');
     setWhatsapp(myRequest?.whatsapp || '');
     setInterest(myRequest?.interest || 'both');
     setMessage(myRequest?.message || '');
-    setFormError(null);
-    setRequestSaved(false);
-    clearAuthError();
-  }, [isOpen, myRequest, user, clearAuthError]);
+  }, [isOpen, myRequest, user?.uid, user?.displayName]);
 
   if (!isOpen) return null;
 
@@ -190,17 +198,37 @@ export function AccessGateModal({
           {accessStatus === 'approved' && user && (
             <div className="space-y-4">
               <div className="flex items-start gap-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-4">
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                {isAdmin ? (
+                  <ShieldCheck className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                ) : (
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                )}
                 <div className="space-y-1 text-sm">
                   <p className="font-semibold text-slate-900 dark:text-white">
-                    Acesso completo liberado
+                    {isAdmin ? 'Conta de Administrador ativa' : 'Acesso completo liberado'}
                   </p>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
-                    {user.email} · Todos os módulos (DISC, SPIN, SWOT, 5W2H, PDCA), IA e
-                    exportações ativos.
+                    {user.email} ·{' '}
+                    {isAdmin
+                      ? 'Acesso total aos módulos e permissão para gerenciar pedidos, usuários e travas.'
+                      : 'Todos os módulos (DISC, SPIN, SWOT, 5W2H, PDCA), IA e exportações ativos.'}
                   </p>
                 </div>
               </div>
+
+              {isAdmin && onOpenAdminPanel && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAdminPanel();
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 rounded-lg transition-colors cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  Abrir Painel Admin (Pedidos, Usuários e Travas)
+                </button>
+              )}
 
               <div className="flex items-center justify-between gap-3 pt-1">
                 <button
@@ -214,7 +242,11 @@ export function AccessGateModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors cursor-pointer"
+                  className={
+                    isAdmin && onOpenAdminPanel
+                      ? 'px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer'
+                      : 'px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors cursor-pointer'
+                  }
                 >
                   Continuar na ferramenta
                 </button>

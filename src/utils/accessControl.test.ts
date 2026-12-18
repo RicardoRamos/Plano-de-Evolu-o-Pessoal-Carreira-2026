@@ -5,6 +5,7 @@ import {
   BOOTSTRAP_ADMIN_EMAIL,
   DEFAULT_ACCESS_POLICY,
   FULL_ACCESS_PERMISSIONS,
+  formatGoogleAuthError,
   getFirstAllowedTab,
   getTabGatedFeature,
   isTabAllowed,
@@ -146,3 +147,22 @@ test('validateAccessRequestInput and sanitizers match firebase-blueprint.json li
   assert.equal(sanitizeDisplayName('a'.repeat(150)).length, 120);
   assert.equal(sanitizeAdminNotes('n'.repeat(400)).length, 300);
 });
+
+test('formatGoogleAuthError returns null on user cancel and actionable Portuguese diagnostics otherwise', () => {
+  assert.equal(formatGoogleAuthError('auth/popup-closed-by-user'), null);
+  assert.equal(formatGoogleAuthError('auth/cancelled-popup-request'), null);
+
+  const blocked = formatGoogleAuthError('auth/popup-blocked');
+  assert.ok(blocked && blocked.includes('pop-up'));
+
+  const unauthorized = formatGoogleAuthError('auth/unauthorized-domain', 'meuapp.run.app');
+  assert.ok(unauthorized && unauthorized.includes('meuapp.run.app'));
+  assert.ok(unauthorized && unauthorized.includes('Authorized domains'));
+
+  const unknown = formatGoogleAuthError('auth/custom-failure');
+  assert.ok(unknown && unknown.includes('auth/custom-failure'));
+
+  const empty = formatGoogleAuthError('');
+  assert.ok(empty && empty.includes('Google'));
+});
+

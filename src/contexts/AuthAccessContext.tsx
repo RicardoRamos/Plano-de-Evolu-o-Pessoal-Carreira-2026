@@ -32,6 +32,7 @@ import { auth, db, googleProvider, handleFirestoreError, OperationType } from '.
 import type { TabId } from '../types/strategy';
 import {
   DEFAULT_ACCESS_POLICY,
+  formatGoogleAuthError,
   isBootstrapAdminEmail,
   isTabAllowed,
   resolveEffectiveAccess,
@@ -179,7 +180,7 @@ export function AuthAccessProvider({ children }: { children: ReactNode }) {
           });
         }
       } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, userPath);
+        console.error('Erro ao inicializar perfil no Firestore:', userPath, err);
       }
 
       if (!bootstrapAdmin && !cancelled) {
@@ -199,7 +200,7 @@ export function AuthAccessProvider({ children }: { children: ReactNode }) {
           setMyRequest(reqSnap.exists() ? (reqSnap.data() as AccessRequestRecord) : null);
         }
       } catch (err) {
-        handleFirestoreError(err, OperationType.GET, `accessRequests/${uid}`);
+        console.error('Erro ao consultar solicitação no Firestore:', `accessRequests/${uid}`, err);
       }
     };
 
@@ -213,7 +214,7 @@ export function AuthAccessProvider({ children }: { children: ReactNode }) {
         }
       },
       (error) => {
-        handleFirestoreError(error, OperationType.GET, userPath);
+        console.error('Erro ao sincronizar perfil no Firestore:', userPath, error);
       },
     );
 
@@ -223,7 +224,7 @@ export function AuthAccessProvider({ children }: { children: ReactNode }) {
         setMyRequest(snap.exists() ? (snap.data() as AccessRequestRecord) : null);
       },
       (error) => {
-        handleFirestoreError(error, OperationType.GET, `accessRequests/${uid}`);
+        console.error('Erro ao sincronizar solicitação no Firestore:', `accessRequests/${uid}`, error);
       },
     );
 
@@ -252,6 +253,10 @@ export function AuthAccessProvider({ children }: { children: ReactNode }) {
     [effective.permissions],
   );
 
+  const clearAuthError = useCallback(() => {
+    setAuthError(null);
+  }, []);
+
   const signInWithGoogle = useCallback(async () => {
     setAuthBusy(true);
     setAuthError(null);
@@ -260,13 +265,8 @@ export function AuthAccessProvider({ children }: { children: ReactNode }) {
       return true;
     } catch (err) {
       const code = (err as { code?: string })?.code ?? '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setAuthError(null);
-      } else if (code === 'auth/popup-blocked') {
-        setAuthError('O navegador bloqueou a janela de login. Libere pop-ups para entrar com Google.');
-      } else {
-        setAuthError('Não foi possível concluir o login com Google. Tente novamente.');
-      }
+      const hostname = typeof window !== 'undefined' ? window.location.hostname : undefined;
+      setAuthError(formatGoogleAuthError(code, hostname));
       return false;
     } finally {
       setAuthBusy(false);
@@ -495,7 +495,7 @@ export function AuthAccessProvider({ children }: { children: ReactNode }) {
       canAccessTab,
       authBusy,
       authError,
-      clearAuthError: () => setAuthError(null),
+      clearAuthError,
       signInWithGoogle,
       signOutUser,
       submitAccessRequest,
@@ -514,6 +514,7 @@ export function AuthAccessProvider({ children }: { children: ReactNode }) {
       canAccessTab,
       authBusy,
       authError,
+      clearAuthError,
       signInWithGoogle,
       signOutUser,
       submitAccessRequest,

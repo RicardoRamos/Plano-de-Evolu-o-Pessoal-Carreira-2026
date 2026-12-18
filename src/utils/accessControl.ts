@@ -493,3 +493,36 @@ export function validateAccessRequestInput(
     errors,
   };
 }
+
+export function formatGoogleAuthError(code: string, hostname?: string): string | null {
+  const normalized = (code ?? '').trim();
+  if (
+    normalized === 'auth/popup-closed-by-user' ||
+    normalized === 'auth/cancelled-popup-request'
+  ) {
+    return null;
+  }
+  if (normalized === 'auth/popup-blocked') {
+    return 'O navegador bloqueou a janela de login do Google. Libere pop-ups para este endereço ou abra o app em uma nova aba.';
+  }
+  if (normalized === 'auth/unauthorized-domain') {
+    const cleanHost = (hostname ?? '').trim();
+    return cleanHost
+      ? `O domínio "${cleanHost}" ainda não está autorizado no Firebase Auth. Adicione-o em Firebase Console → Authentication → Settings → Authorized domains.`
+      : 'Este domínio ainda não está autorizado no Firebase Auth. Adicione-o em Firebase Console → Authentication → Settings → Authorized domains.';
+  }
+  if (normalized === 'auth/operation-not-allowed') {
+    return 'O login com Google não está ativado neste projeto Firebase. Ative o provedor Google em Firebase Console → Authentication → Sign-in method.';
+  }
+  if (normalized === 'auth/network-request-failed') {
+    return 'Falha de conexão ao contatar o Google. Verifique sua internet e tente novamente.';
+  }
+  if (normalized === 'auth/internal-error') {
+    return 'Não foi possível abrir o login do Google nesta janela. Tente abrir o aplicativo em uma nova aba e entrar novamente.';
+  }
+  if (normalized) {
+    return `Não foi possível concluir o login com Google (${normalized}). Tente novamente ou abra o app em uma nova aba.`;
+  }
+  return 'Não foi possível concluir o login com Google. Tente novamente.';
+}
+

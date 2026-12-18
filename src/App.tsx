@@ -1648,8 +1648,23 @@ export default function App() {
         </div>
       </div>
 
-      {/* Rodapé discreto da sidebar com acesso ao Guia de Uso */}
-      <div className="px-3 py-2 border-t border-slate-200 dark:border-slate-800 shrink-0">
+      {/* Rodapé discreto da sidebar com acesso ao Painel Admin e Guia de Uso */}
+      <div className="px-3 py-2 border-t border-slate-200 dark:border-slate-800 shrink-0 space-y-1">
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setAdminPanelOpen(true);
+            }}
+            className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Painel Admin</span>
+            </span>
+          </button>
+        )}
         <button
           type="button"
           onClick={handleOpenLanding}
@@ -2167,6 +2182,14 @@ export default function App() {
         feature={accessGateModal.feature}
         onClose={() => setAccessGateModal({ open: false, feature: null })}
         onOpenGuide={handleOpenLanding}
+        onOpenAdminPanel={
+          isAdmin
+            ? () => {
+                setAccessGateModal({ open: false, feature: null });
+                setAdminPanelOpen(true);
+              }
+            : undefined
+        }
       />
 
       <AdminPanelModal
