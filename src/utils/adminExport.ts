@@ -1,6 +1,12 @@
 import * as XLSX from 'xlsx';
 import type { AccessRequestRecord, UserAccessRecord } from '../contexts/AuthAccessContext';
-import type { AccessRequestStatus, StoredUserStatus } from './accessControl';
+import {
+  sanitizeOptionalUserPolicy,
+  summarizeAccessPolicy,
+  type AccessPolicy,
+  type AccessRequestStatus,
+  type StoredUserStatus,
+} from './accessControl';
 
 export interface TimestampLike {
   toDate?: () => Date;
@@ -13,6 +19,7 @@ export interface ExportableUserRecord {
   status: StoredUserStatus;
   role: 'user' | 'admin';
   notes: string;
+  moduleAccess?: AccessPolicy | null;
   createdAt?: TimestampLike | Date | null;
   updatedAt?: TimestampLike | Date | null;
 }
@@ -35,7 +42,8 @@ export interface UnifiedRegistrationRow {
   WhatsApp: string;
   'Foco de Uso': string;
   'Status do Acesso': string;
-  'Perfil': string;
+  'Etapas Liberadas': string;
+  Perfil: string;
   'Enviou Pedido': string;
   'Status do Pedido': string;
   'Observação do Usuário': string;
@@ -142,12 +150,30 @@ export function buildUnifiedRegistrationRows(
           ? (user?.updatedAt ?? request?.updatedAt ?? null)
           : (request?.updatedAt ?? user?.updatedAt ?? null);
 
+      const customPolicy = sanitizeOptionalUserPolicy(user?.moduleAccess);
+      const stagesLabel =
+        user?.role === 'admin'
+          ? 'Todas (Administrador)'
+          : user?.status === 'blocked'
+            ? 'Bloqueado (Regra global)'
+            : customPolicy
+              ? (() => {
+                  const summary = summarizeAccessPolicy(customPolicy);
+                  return summary.openItems.length > 0
+                    ? `Personalizado: ${summary.openItems.map((i) => i.shortLabel).join(', ')}`
+                    : 'Personalizado: Nenhuma etapa';
+                })()
+              : user?.status === 'approved'
+                ? 'Todas (Acesso completo)'
+                : 'Regra global';
+
       return {
         Nome: sanitizeSpreadsheetCell(name),
         'E-mail': sanitizeSpreadsheetCell(email),
         WhatsApp: sanitizeSpreadsheetCell(request?.whatsapp || '-'),
         'Foco de Uso': request ? INTEREST_LABELS[request.interest] || request.interest : '-',
         'Status do Acesso': accessStatus,
+        'Etapas Liberadas': stagesLabel,
         Perfil: user?.role === 'admin' ? 'Administrador' : 'Usuário',
         'Enviou Pedido': request ? 'Sim' : 'Não',
         'Status do Pedido': request ? REQUEST_STATUS_LABELS[request.status] : '-',
@@ -170,6 +196,7 @@ export function buildRegistrationsCsv(
     'WhatsApp',
     'Foco de Uso',
     'Status do Acesso',
+    'Etapas Liberadas',
     'Perfil',
     'Enviou Pedido',
     'Status do Pedido',
@@ -215,6 +242,7 @@ export function exportAdminRegistrationsExcel(
       { wch: 18 },
       { wch: 22 },
       { wch: 16 },
+      { wch: 32 },
       { wch: 15 },
       { wch: 14 },
       { wch: 16 },

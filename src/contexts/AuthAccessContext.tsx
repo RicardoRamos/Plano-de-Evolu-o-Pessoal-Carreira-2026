@@ -39,6 +39,7 @@ import {
   sanitizeAccessPolicy,
   sanitizeAdminNotes,
   sanitizeDisplayName,
+  sanitizeOptionalUserPolicy,
   validateAccessRequestInput,
   type AccessInterest,
   type AccessPolicy,
@@ -55,6 +56,7 @@ export interface UserAccessRecord {
   status: StoredUserStatus;
   role: 'user' | 'admin';
   notes: string;
+  moduleAccess?: AccessPolicy | null;
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
 }
@@ -78,6 +80,7 @@ interface AuthAccessContextValue {
   myRequest: AccessRequestRecord | null;
   accessPolicy: AccessPolicy;
   permissions: AccessPolicy;
+  hasCustomUserPolicy: boolean;
   isAdmin: boolean;
   accessStatus: AccessStatus;
   canUseAi: boolean;
@@ -95,6 +98,10 @@ interface AuthAccessContextValue {
     targetUid: string,
     nextStatus: StoredUserStatus,
     notes?: string,
+  ) => Promise<void>;
+  adminUpdateUserModuleAccess: (
+    targetUid: string,
+    nextModuleAccess: AccessPolicy | null,
   ) => Promise<void>;
   adminReviewRequest: (
     requestRecord: AccessRequestRecord,
@@ -244,8 +251,17 @@ export function AuthAccessProvider({ children }: { children: ReactNode }) {
         profileStatus: userProfile?.status ?? null,
         isAdminRecord,
         policy: accessPolicy,
+        userModuleAccess: sanitizeOptionalUserPolicy(userProfile?.moduleAccess),
       }),
-    [user, emailVerified, userEmail, userProfile?.status, isAdminRecord, accessPolicy],
+    [
+      user,
+      emailVerified,
+      userEmail,
+      userProfile?.status,
+      userProfile?.moduleAccess,
+      isAdminRecord,
+      accessPolicy,
+    ],
   );
 
   const canAccessTab = useCallback(
@@ -455,6 +471,39 @@ export function AuthAccessProvider({ children }: { children: ReactNode }) {
     [effective.isAdmin],
   );
 
+  const adminUpdateUserModuleAccess = useCallback(
+    async (targetUid: string, nextModuleAccess: AccessPolicy | null) => {
+      if (!effective.isAdmin) return;
+      const userPath = `users/${targetUid}`;
+      try {
+        const userRef = doc(db, 'users', targetUid);
+        const cleanModuleAccess = nextModuleAccess
+          ? (() => {
+              const clean = sanitizeAccessPolicy(nextModuleAccess);
+              return {
+                allowDisc: clean.allowDisc,
+                allowSpin: clean.allowSpin,
+                allowSwot: clean.allowSwot,
+                allowW5h2: clean.allowW5h2,
+                allowPdca: clean.allowPdca,
+                allowDashboard: clean.allowDashboard,
+                allowAi: clean.allowAi,
+                allowExport: clean.allowExport,
+              };
+            })()
+          : null;
+
+        await updateDoc(userRef, {
+          moduleAccess: cleanModuleAccess,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, userPath);
+      }
+    },
+    [effective.isAdmin],
+  );
+
   const adminSaveAccessPolicy = useCallback(
     async (nextPolicy: AccessPolicy) => {
       if (!effective.isAdmin) return;
@@ -487,6 +536,7 @@ export function AuthAccessProvider({ children }: { children: ReactNode }) {
       myRequest,
       accessPolicy,
       permissions: effective.permissions,
+      hasCustomUserPolicy: effective.hasCustomUserPolicy,
       isAdmin: effective.isAdmin,
       accessStatus: effective.accessStatus,
       canUseAi: effective.canUseAi,
@@ -501,6 +551,7 @@ export function AuthAccessProvider({ children }: { children: ReactNode }) {
       submitAccessRequest,
       adminLoadLists,
       adminUpdateUserStatus,
+      adminUpdateUserModuleAccess,
       adminReviewRequest,
       adminSaveAccessPolicy,
     }),
@@ -520,6 +571,7 @@ export function AuthAccessProvider({ children }: { children: ReactNode }) {
       submitAccessRequest,
       adminLoadLists,
       adminUpdateUserStatus,
+      adminUpdateUserModuleAccess,
       adminReviewRequest,
       adminSaveAccessPolicy,
     ],

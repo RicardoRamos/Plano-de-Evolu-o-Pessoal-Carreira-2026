@@ -188,6 +188,7 @@ export interface EffectiveAccessInput {
   profileStatus: StoredUserStatus | null | undefined;
   isAdminRecord?: boolean;
   policy?: AccessPolicy;
+  userModuleAccess?: AccessPolicy | null;
 }
 
 export interface EffectiveAccessResult {
@@ -197,6 +198,7 @@ export interface EffectiveAccessResult {
   canUseAi: boolean;
   canExport: boolean;
   isFullyLocked: boolean;
+  hasCustomUserPolicy: boolean;
 }
 
 export interface AccessRequestInput {
@@ -307,6 +309,13 @@ export function sanitizeAccessPolicy(raw: unknown): AccessPolicy {
   };
 }
 
+export function sanitizeOptionalUserPolicy(raw: unknown): AccessPolicy | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return null;
+  }
+  return sanitizeAccessPolicy(raw);
+}
+
 export function getTabPolicyKey(tab: TabId): AccessPolicyKey {
   switch (tab) {
     case 'disc-diagnostic':
@@ -385,6 +394,7 @@ export function summarizeAccessPolicy(policy: AccessPolicy): {
 
 export function resolveEffectiveAccess(input: EffectiveAccessInput): EffectiveAccessResult {
   const activePolicy = input.policy ? sanitizeAccessPolicy(input.policy) : DEFAULT_ACCESS_POLICY;
+  const customUserPolicy = sanitizeOptionalUserPolicy(input.userModuleAccess);
 
   if (!input.isSignedIn) {
     return {
@@ -394,6 +404,7 @@ export function resolveEffectiveAccess(input: EffectiveAccessInput): EffectiveAc
       canUseAi: activePolicy.allowAi,
       canExport: activePolicy.allowExport,
       isFullyLocked: isPolicyFullyLocked(activePolicy),
+      hasCustomUserPolicy: false,
     };
   }
 
@@ -409,17 +420,7 @@ export function resolveEffectiveAccess(input: EffectiveAccessInput): EffectiveAc
       canUseAi: true,
       canExport: true,
       isFullyLocked: false,
-    };
-  }
-
-  if (input.profileStatus === 'approved' && input.emailVerified) {
-    return {
-      isAdmin: false,
-      accessStatus: 'approved',
-      permissions: { ...FULL_ACCESS_PERMISSIONS },
-      canUseAi: true,
-      canExport: true,
-      isFullyLocked: false,
+      hasCustomUserPolicy: false,
     };
   }
 
@@ -431,6 +432,31 @@ export function resolveEffectiveAccess(input: EffectiveAccessInput): EffectiveAc
       canUseAi: activePolicy.allowAi,
       canExport: activePolicy.allowExport,
       isFullyLocked: isPolicyFullyLocked(activePolicy),
+      hasCustomUserPolicy: false,
+    };
+  }
+
+  if (input.emailVerified && customUserPolicy) {
+    return {
+      isAdmin: false,
+      accessStatus: input.profileStatus === 'approved' ? 'approved' : 'pending',
+      permissions: { ...customUserPolicy },
+      canUseAi: customUserPolicy.allowAi,
+      canExport: customUserPolicy.allowExport,
+      isFullyLocked: isPolicyFullyLocked(customUserPolicy),
+      hasCustomUserPolicy: true,
+    };
+  }
+
+  if (input.profileStatus === 'approved' && input.emailVerified) {
+    return {
+      isAdmin: false,
+      accessStatus: 'approved',
+      permissions: { ...FULL_ACCESS_PERMISSIONS },
+      canUseAi: true,
+      canExport: true,
+      isFullyLocked: false,
+      hasCustomUserPolicy: false,
     };
   }
 
@@ -441,6 +467,7 @@ export function resolveEffectiveAccess(input: EffectiveAccessInput): EffectiveAc
     canUseAi: activePolicy.allowAi,
     canExport: activePolicy.allowExport,
     isFullyLocked: isPolicyFullyLocked(activePolicy),
+    hasCustomUserPolicy: false,
   };
 }
 

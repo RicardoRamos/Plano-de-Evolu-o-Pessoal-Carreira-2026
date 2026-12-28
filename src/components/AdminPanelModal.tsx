@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   Download,
   FileSpreadsheet,
   Lock,
   RefreshCw,
+  RotateCcw,
   Save,
   Search,
   ShieldCheck,
@@ -22,6 +25,9 @@ import {
 import {
   ACCESS_POLICY_ITEMS,
   ACCESS_POLICY_PRESETS,
+  DEFAULT_ACCESS_POLICY,
+  FULL_ACCESS_PERMISSIONS,
+  sanitizeOptionalUserPolicy,
   summarizeAccessPolicy,
   type AccessPolicy,
   type AccessPolicyKey,
@@ -84,6 +90,7 @@ export function AdminPanelModal({ isOpen, onClose, onNotify }: AdminPanelModalPr
     accessPolicy,
     adminLoadLists,
     adminUpdateUserStatus,
+    adminUpdateUserModuleAccess,
     adminReviewRequest,
     adminSaveAccessPolicy,
   } = useAuthAccess();
@@ -96,13 +103,19 @@ export function AdminPanelModal({ isOpen, onClose, onNotify }: AdminPanelModalPr
   const [searchTerm, setSearchTerm] = useState('');
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Lock policy editor state
+  // Global lock policy editor state
   const [draftPolicy, setDraftPolicy] = useState<AccessPolicy>(accessPolicy);
   const [savingPolicy, setSavingPolicy] = useState(false);
+
+  // Per-user stage lock editor state
+  const [editingLocksUid, setEditingLocksUid] = useState<string | null>(null);
+  const [userDraftPolicy, setUserDraftPolicy] = useState<AccessPolicy>(DEFAULT_ACCESS_POLICY);
 
   useEffect(() => {
     if (isOpen) {
       setDraftPolicy(accessPolicy);
+    } else {
+      setEditingLocksUid(null);
     }
   }, [isOpen, accessPolicy]);
 
@@ -243,11 +256,58 @@ export function AdminPanelModal({ isOpen, onClose, onNotify }: AdminPanelModalPr
     setLoadError(null);
     try {
       await adminSaveAccessPolicy(draftPolicy);
-      onNotify('Configuração de travas salva e aplicada em tempo real.');
+      onNotify('Configuração global de travas salva e aplicada em tempo real.');
     } catch {
       setLoadError('Não foi possível salvar a configuração de travas.');
     } finally {
       setSavingPolicy(false);
+    }
+  };
+
+  const handleToggleEditUserLocks = (target: UserAccessRecord) => {
+    if (editingLocksUid === target.uid) {
+      setEditingLocksUid(null);
+      return;
+    }
+    const existingCustom = sanitizeOptionalUserPolicy(target.moduleAccess);
+    const initialPolicy: AccessPolicy = existingCustom
+      ? { ...existingCustom }
+      : target.status === 'approved'
+        ? { ...FULL_ACCESS_PERMISSIONS }
+        : { ...accessPolicy };
+    setUserDraftPolicy(initialPolicy);
+    setEditingLocksUid(target.uid);
+  };
+
+  const handleSaveUserLocks = async (target: UserAccessRecord) => {
+    setBusyUid(target.uid);
+    setLoadError(null);
+    try {
+      await adminUpdateUserModuleAccess(target.uid, userDraftPolicy);
+      await refreshData();
+      setEditingLocksUid(null);
+      onNotify(`Travas por etapa salvas para ${target.displayName}.`);
+    } catch {
+      setLoadError(
+        'Não foi possível salvar as travas deste usuário. Confirme se as regras atualizadas do Firestore já foram publicadas.',
+      );
+    } finally {
+      setBusyUid(null);
+    }
+  };
+
+  const handleResetUserLocks = async (target: UserAccessRecord) => {
+    setBusyUid(target.uid);
+    setLoadError(null);
+    try {
+      await adminUpdateUserModuleAccess(target.uid, null);
+      await refreshData();
+      setEditingLocksUid(null);
+      onNotify(`${target.displayName} voltou a seguir o padrão do status (${STATUS_LABELS[target.status]}).`);
+    } catch {
+      setLoadError('Não foi possível restaurar o padrão de travas deste usuário.');
+    } finally {
+      setBusyUid(null);
     }
   };
 
@@ -462,6 +522,20 @@ export function AdminPanelModal({ isOpen, onClose, onNotify }: AdminPanelModalPr
 
           {activeTab === 'locks' ? (
             <div className="space-y-5">
+              {/* Atalho contextual para travas individuais */}
+              <div className="rounded-xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/60 dark:bg-indigo-950/30 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                  <strong>Travas globais:</strong> definem o que visitantes e contas sem regra individual podem usar. Para liberar ou bloquear etapas de um usuário específico, configure na aba <strong>Usuários</strong>.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('users')}
+                  className="px-3 py-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-700 hover:bg-indigo-100/70 dark:hover:bg-indigo-950/70 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
+                >
+                  Configurar por usuário
+                </button>
+              </div>
+
               {/* Presets rápidos */}
               <div className="space-y-2.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -469,7 +543,7 @@ export function AdminPanelModal({ isOpen, onClose, onNotify }: AdminPanelModalPr
                     Perfis rápidos de bloqueio para visitantes não aprovados
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Contas aprovadas e o admin sempre têm acesso total.
+                    Contas aprovadas (sem restrição individual) e o admin têm acesso total.
                   </p>
                 </div>
 
@@ -647,59 +721,244 @@ export function AdminPanelModal({ isOpen, onClose, onNotify }: AdminPanelModalPr
             <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
               {filteredUsers.map((u) => {
                 const isSelf = u.uid === user?.uid;
+                const canManageUser = !isSelf && u.role !== 'admin';
+                const customPolicy = sanitizeOptionalUserPolicy(u.moduleAccess);
+                const customSummary = customPolicy ? summarizeAccessPolicy(customPolicy) : null;
+                const isEditingLocks = editingLocksUid === u.uid;
+                const draftUserSummary = isEditingLocks
+                  ? summarizeAccessPolicy(userDraftPolicy)
+                  : null;
+
                 return (
-                  <div
-                    key={u.uid}
-                    className="p-4 bg-white dark:bg-slate-900 flex flex-col md:flex-row md:items-center justify-between gap-4"
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                          {u.displayName}
-                        </span>
-                        <span className="text-xs text-slate-400">·</span>
-                        <span
-                          className={`text-xs font-semibold ${
-                            u.status === 'approved'
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : u.status === 'blocked'
-                                ? 'text-rose-700 dark:text-rose-400'
-                                : 'text-amber-700 dark:text-amber-400'
-                          }`}
-                        >
-                          {u.role === 'admin' ? 'Administrador' : STATUS_LABELS[u.status]}
-                        </span>
+                  <div key={u.uid} className="bg-white dark:bg-slate-900">
+                    <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                            {u.displayName}
+                          </span>
+                          <span className="text-xs text-slate-400">·</span>
+                          <span
+                            className={`text-xs font-semibold ${
+                              u.status === 'approved'
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : u.status === 'blocked'
+                                  ? 'text-rose-700 dark:text-rose-400'
+                                  : 'text-amber-700 dark:text-amber-400'
+                            }`}
+                          >
+                            {u.role === 'admin' ? 'Administrador' : STATUS_LABELS[u.status]}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600 dark:text-slate-300">
+                          {u.email} ·{' '}
+                          <span className="font-mono tabular-nums">{formatDate(u.updatedAt)}</span>
+                        </p>
+                        {canManageUser && customSummary && (
+                          <p className="text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
+                            Travas personalizadas · {customSummary.openItems.length} de{' '}
+                            {ACCESS_POLICY_ITEMS.length} etapas liberadas (
+                            {customSummary.openItems.length > 0
+                              ? customSummary.openItems.map((i) => i.shortLabel).join(', ')
+                              : 'nenhuma'}
+                            )
+                          </p>
+                        )}
                       </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-300">
-                        {u.email} ·{' '}
-                        <span className="font-mono tabular-nums">{formatDate(u.updatedAt)}</span>
-                      </p>
+
+                      {canManageUser && (
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={busyUid === u.uid}
+                            onClick={() => handleToggleEditUserLocks(u)}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 ${
+                              isEditingLocks || customPolicy
+                                ? 'text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 border-indigo-300 dark:border-indigo-700'
+                                : 'text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            <SlidersHorizontal className="w-3.5 h-3.5" />
+                            <span>
+                              {customSummary
+                                ? `Travas (${customSummary.openItems.length}/${ACCESS_POLICY_ITEMS.length})`
+                                : 'Travas por etapa'}
+                            </span>
+                            {isEditingLocks ? (
+                              <ChevronUp className="w-3.5 h-3.5" />
+                            ) : (
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+
+                          {u.status !== 'approved' && (
+                            <button
+                              type="button"
+                              disabled={busyUid === u.uid}
+                              onClick={() => void handleStatusChange(u, 'approved')}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              <UserCheck className="w-3.5 h-3.5" />
+                              Liberar acesso
+                            </button>
+                          )}
+                          {u.status !== 'blocked' && (
+                            <button
+                              type="button"
+                              disabled={busyUid === u.uid}
+                              onClick={() => void handleStatusChange(u, 'blocked')}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              <UserX className="w-3.5 h-3.5" />
+                              Bloquear
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
 
-                    {!isSelf && u.role !== 'admin' && (
-                      <div className="flex items-center gap-2 shrink-0">
-                        {u.status !== 'approved' && (
-                          <button
-                            type="button"
-                            disabled={busyUid === u.uid}
-                            onClick={() => void handleStatusChange(u, 'approved')}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-                          >
-                            <UserCheck className="w-3.5 h-3.5" />
-                            Liberar acesso
-                          </button>
+                    {/* Painel expansível de travas por etapa deste usuário */}
+                    {canManageUser && isEditingLocks && draftUserSummary && (
+                      <div className="px-4 pb-4 pt-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div>
+                            <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                              Etapas liberadas individualmente para {u.displayName}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {draftUserSummary.openItems.length} de {ACCESS_POLICY_ITEMS.length}{' '}
+                              etapas liberadas · aplica em tempo real para esta conta.
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setUserDraftPolicy({ ...FULL_ACCESS_PERMISSIONS })}
+                              className="px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-400 rounded-md cursor-pointer"
+                            >
+                              Liberar tudo
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setUserDraftPolicy({ ...DEFAULT_ACCESS_POLICY })}
+                              className="px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 rounded-md cursor-pointer"
+                            >
+                              Parcial padrão
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setUserDraftPolicy({
+                                  allowDisc: false,
+                                  allowSpin: false,
+                                  allowSwot: false,
+                                  allowW5h2: false,
+                                  allowPdca: false,
+                                  allowDashboard: false,
+                                  allowAi: false,
+                                  allowExport: false,
+                                })
+                              }
+                              className="px-2.5 py-1 text-[11px] font-semibold text-rose-700 dark:text-rose-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-rose-400 rounded-md cursor-pointer"
+                            >
+                              Bloquear tudo
+                            </button>
+                          </div>
+                        </div>
+
+                        {u.status === 'blocked' && (
+                          <p className="text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 rounded-lg px-3 py-2">
+                            Atenção: este usuário está com status <strong>Bloqueado</strong>.
+                            Salve as etapas desejadas e clique em <strong>Liberar acesso</strong>{' '}
+                            para ativar as permissões personalizadas dele.
+                          </p>
                         )}
-                        {u.status !== 'blocked' && (
-                          <button
-                            type="button"
-                            disabled={busyUid === u.uid}
-                            onClick={() => void handleStatusChange(u, 'blocked')}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-                          >
-                            <UserX className="w-3.5 h-3.5" />
-                            Bloquear
-                          </button>
-                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {ACCESS_POLICY_ITEMS.map((item) => {
+                            const isAllowedForUser = userDraftPolicy[item.key];
+                            return (
+                              <div
+                                key={item.key}
+                                className="px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3"
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                                    {item.shortLabel}
+                                  </p>
+                                  <p
+                                    className={`text-[11px] font-medium ${
+                                      isAllowedForUser
+                                        ? 'text-emerald-700 dark:text-emerald-400'
+                                        : 'text-amber-700 dark:text-amber-400'
+                                    }`}
+                                  >
+                                    {isAllowedForUser ? 'Liberado' : 'Travado'}
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  role="switch"
+                                  aria-checked={isAllowedForUser}
+                                  aria-label={`${item.shortLabel} para ${u.displayName}: ${isAllowedForUser ? 'Liberado' : 'Travado'}`}
+                                  onClick={() =>
+                                    setUserDraftPolicy((prev) => ({
+                                      ...prev,
+                                      [item.key]: !prev[item.key],
+                                    }))
+                                  }
+                                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                                    isAllowedForUser
+                                      ? 'bg-emerald-600 dark:bg-emerald-500'
+                                      : 'bg-slate-300 dark:bg-slate-700'
+                                  }`}
+                                >
+                                  <span
+                                    className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform ${
+                                      isAllowedForUser ? 'translate-x-5' : 'translate-x-0.5'
+                                    }`}
+                                  />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                          <div>
+                            {customPolicy && (
+                              <button
+                                type="button"
+                                disabled={busyUid === u.uid}
+                                onClick={() => void handleResetUserLocks(u)}
+                                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer disabled:opacity-50"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                Voltar ao padrão do status
+                              </button>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 self-end sm:self-auto">
+                            <button
+                              type="button"
+                              disabled={busyUid === u.uid}
+                              onClick={() => setEditingLocksUid(null)}
+                              className="px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyUid === u.uid}
+                              onClick={() => void handleSaveUserLocks(u)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 disabled:opacity-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              <Save className="w-3.5 h-3.5" />
+                              {busyUid === u.uid ? 'Salvando...' : 'Salvar travas do usuário'}
+                            </button>
+                          </div>
+                        </div>
                       </div>
                     )}
                   </div>

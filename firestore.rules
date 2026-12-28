@@ -43,9 +43,29 @@ service cloud.firestore {
     }
 
     // --- Validation Blueprints (synchronized with firebase-blueprint.json) ---
+    function isValidModuleAccessMap(mapData) {
+      return mapData is map
+        && mapData.keys().hasAll([
+          'allowDisc', 'allowSpin', 'allowSwot', 'allowW5h2',
+          'allowPdca', 'allowDashboard', 'allowAi', 'allowExport'
+        ])
+        && mapData.keys().hasOnly([
+          'allowDisc', 'allowSpin', 'allowSwot', 'allowW5h2',
+          'allowPdca', 'allowDashboard', 'allowAi', 'allowExport'
+        ])
+        && mapData.allowDisc is bool
+        && mapData.allowSpin is bool
+        && mapData.allowSwot is bool
+        && mapData.allowW5h2 is bool
+        && mapData.allowPdca is bool
+        && mapData.allowDashboard is bool
+        && mapData.allowAi is bool
+        && mapData.allowExport is bool;
+    }
+
     function isValidUserAccessProfile(data, userId) {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'status', 'role', 'notes', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'displayName', 'status', 'role', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'status', 'role', 'notes', 'moduleAccess', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && data.uid == userId
         && isValidEmail(data.email)
@@ -53,6 +73,7 @@ service cloud.firestore {
         && data.status in ['pending', 'approved', 'blocked']
         && data.role in ['user', 'admin']
         && data.notes is string && data.notes.size() <= 300
+        && (!('moduleAccess' in data) || data.moduleAccess == null || isValidModuleAccessMap(data.moduleAccess))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -119,6 +140,7 @@ service cloud.firestore {
             && incoming().status == 'pending'
             && incoming().role == 'user'
             && incoming().notes == ''
+            && !('moduleAccess' in incoming())
           ) || isAdmin()
         );
 
@@ -135,10 +157,10 @@ service cloud.firestore {
             isOwner(userId)
             && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
           ) ||
-          // Action: Admin updates approval status, notes, or display name
+          // Action: Admin updates approval status, notes, display name, or per-user stage locks
           (
             isAdmin()
-            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'displayName', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'displayName', 'moduleAccess', 'updatedAt'])
           )
         );
 

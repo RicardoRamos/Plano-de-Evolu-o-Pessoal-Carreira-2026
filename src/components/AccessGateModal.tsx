@@ -38,6 +38,8 @@ export function AccessGateModal({
     isAdmin,
     accessStatus,
     accessPolicy,
+    permissions,
+    hasCustomUserPolicy,
     myRequest,
     authBusy,
     authError,
@@ -73,7 +75,10 @@ export function AccessGateModal({
   if (!isOpen) return null;
 
   const featureMeta = feature ? GATED_FEATURE_INFO[feature] : null;
-  const policySummary = summarizeAccessPolicy(accessPolicy);
+  const effectivePolicySummary = summarizeAccessPolicy(
+    hasCustomUserPolicy ? permissions : accessPolicy,
+  );
+  const policySummary = effectivePolicySummary;
   const openListText = policySummary.openItems.map((i) => i.shortLabel).join(', ');
   const lockedListText = policySummary.lockedItems.map((i) => i.shortLabel).join(', ');
 
@@ -197,21 +202,35 @@ export function AccessGateModal({
           {/* Estado 2: Autenticado e Aprovado */}
           {accessStatus === 'approved' && user && (
             <div className="space-y-4">
-              <div className="flex items-start gap-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-4">
+              <div
+                className={`flex items-start gap-3 rounded-xl border p-4 ${
+                  hasCustomUserPolicy && !isAdmin
+                    ? 'border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/70 dark:bg-indigo-950/30'
+                    : 'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30'
+                }`}
+              >
                 {isAdmin ? (
                   <ShieldCheck className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                ) : hasCustomUserPolicy ? (
+                  <Lock className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
                 ) : (
                   <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                 )}
                 <div className="space-y-1 text-sm">
                   <p className="font-semibold text-slate-900 dark:text-white">
-                    {isAdmin ? 'Conta de Administrador ativa' : 'Acesso completo liberado'}
+                    {isAdmin
+                      ? 'Conta de Administrador ativa'
+                      : hasCustomUserPolicy
+                        ? 'Acesso personalizado pelo administrador'
+                        : 'Acesso completo liberado'}
                   </p>
-                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                     {user.email} ·{' '}
                     {isAdmin
                       ? 'Acesso total aos módulos e permissão para gerenciar pedidos, usuários e travas.'
-                      : 'Todos os módulos (DISC, SPIN, SWOT, 5W2H, PDCA), IA e exportações ativos.'}
+                      : hasCustomUserPolicy
+                        ? `${openListText ? `Liberado: ${openListText}.` : 'Nenhuma etapa liberada.'}${lockedListText ? ` Travado: ${lockedListText}.` : ''}`
+                        : 'Todos os módulos (DISC, SPIN, SWOT, 5W2H, PDCA), IA e exportações ativos.'}
                   </p>
                 </div>
               </div>

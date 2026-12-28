@@ -41,6 +41,20 @@
           "maxLength": 300,
           "description": "Optional internal note recorded by an administrator."
         },
+        "moduleAccess": {
+          "type": "object",
+          "description": "Optional per-user stage lock override configured exclusively by administrators (null or omitted means follow status/global policy).",
+          "properties": {
+            "allowDisc": { "type": "boolean" },
+            "allowSpin": { "type": "boolean" },
+            "allowSwot": { "type": "boolean" },
+            "allowW5h2": { "type": "boolean" },
+            "allowPdca": { "type": "boolean" },
+            "allowDashboard": { "type": "boolean" },
+            "allowAi": { "type": "boolean" },
+            "allowExport": { "type": "boolean" }
+          }
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

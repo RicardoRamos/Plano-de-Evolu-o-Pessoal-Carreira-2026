@@ -78,12 +78,14 @@ test('buildUnifiedRegistrationRows merges users and accessRequests by uid and so
   assert.equal(mergedAna.WhatsApp, '(11) 99988-7766');
   assert.equal(mergedAna['Foco de Uso'], 'Comercial & Vendas');
   assert.equal(mergedAna['Status do Acesso'], 'Liberado');
+  assert.equal(mergedAna['Etapas Liberadas'], 'Todas (Acesso completo)');
   assert.equal(mergedAna['Enviou Pedido'], 'Sim');
   assert.equal(mergedAna['Notas do Admin'], 'Cliente VIP');
 
   const adminRow = rows.find((r) => r['E-mail'] === 'ricardoramos021@gmail.com');
   assert.ok(adminRow);
   assert.equal(adminRow['Status do Acesso'], 'Administrador');
+  assert.equal(adminRow['Etapas Liberadas'], 'Todas (Administrador)');
   assert.equal(adminRow['Enviou Pedido'], 'Não');
 
   const requestOnly = rows.find((r) => r['E-mail'] === 'lead@teste.com');
@@ -91,6 +93,38 @@ test('buildUnifiedRegistrationRows merges users and accessRequests by uid and so
   assert.equal(requestOnly.Nome.startsWith("'="), true);
   assert.equal(requestOnly['Status do Pedido'], 'Pendente');
   assert.equal(formatExportDateTime(newerDate), '28/12/2026 14:30');
+});
+
+test('buildUnifiedRegistrationRows formats custom per-user moduleAccess stages', () => {
+  const rows = buildUnifiedRegistrationRows(
+    [
+      {
+        uid: 'u-custom',
+        email: 'carlos@empresa.com',
+        displayName: 'Carlos Lima',
+        status: 'approved',
+        role: 'user',
+        notes: '',
+        moduleAccess: {
+          allowDisc: true,
+          allowSpin: true,
+          allowSwot: false,
+          allowW5h2: false,
+          allowPdca: false,
+          allowDashboard: true,
+          allowAi: false,
+          allowExport: false,
+        },
+      },
+    ],
+    [],
+  );
+
+  assert.equal(rows.length, 1);
+  assert.equal(
+    rows[0]['Etapas Liberadas'],
+    'Personalizado: DISC & Perfis, Roteiros SPIN, Dashboard',
+  );
 });
 
 test('buildRegistrationsCsv outputs UTF-8 BOM, semicolon delimiter, and escaped quotes', () => {
@@ -109,5 +143,6 @@ test('buildRegistrationsCsv outputs UTF-8 BOM, semicolon delimiter, and escaped 
   );
 
   assert.equal(csv.startsWith('\uFEFF"Nome";"E-mail";"WhatsApp"'), true);
+  assert.equal(csv.includes('"Etapas Liberadas"'), true);
   assert.equal(csv.includes('"João ""Silva"""'), true);
 });

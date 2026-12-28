@@ -34,7 +34,10 @@ test('Dirty Dozen guards: verified email, no self-approval, no role escalation, 
   assert.match(rules, /incoming\(\)\.status == 'pending'/);
   assert.match(rules, /incoming\(\)\.role == 'user'/);
   // Strict key allowlist (shadow field rejection)
-  assert.match(rules, /data\.keys\(\)\.hasOnly\(\['uid', 'email', 'displayName', 'status', 'role', 'notes', 'createdAt', 'updatedAt'\]\)/);
+  assert.match(rules, /data\.keys\(\)\.hasOnly\(\['uid', 'email', 'displayName', 'status', 'role', 'notes', 'moduleAccess', 'createdAt', 'updatedAt'\]\)/);
+  assert.match(rules, /function isValidModuleAccessMap\(mapData\)/);
+  assert.match(rules, /!\('moduleAccess' in incoming\(\)\)/);
+  assert.match(rules, /affectedKeys\(\)\.hasOnly\(\['status', 'notes', 'displayName', 'moduleAccess', 'updatedAt'\]\)/);
   assert.match(rules, /data\.keys\(\)\.hasOnly\(\['uid', 'name', 'email', 'whatsapp', 'interest', 'message', 'status', 'createdAt', 'updatedAt'\]\)/);
   assert.match(rules, /function isValidAccessPolicyConfig\(data\)/);
   // Action-based affectedKeys allowlists on updates

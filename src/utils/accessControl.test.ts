@@ -166,3 +166,70 @@ test('formatGoogleAuthError returns null on user cancel and actionable Portugues
   assert.ok(empty && empty.includes('Google'));
 });
 
+test('per-user moduleAccess overrides global policy for approved and pending users while respecting blocked and admin rules', () => {
+  const onlySwotAnd5w2h = {
+    allowDisc: false,
+    allowSpin: false,
+    allowSwot: true,
+    allowW5h2: true,
+    allowPdca: false,
+    allowDashboard: false,
+    allowAi: false,
+    allowExport: false,
+  };
+
+  // Approved user with custom per-user locks only gets the exact stages enabled by admin
+  const approvedCustom = resolveEffectiveAccess({
+    isSignedIn: true,
+    emailVerified: true,
+    email: 'aluno@empresa.com',
+    profileStatus: 'approved',
+    userModuleAccess: onlySwotAnd5w2h,
+  });
+  assert.equal(approvedCustom.hasCustomUserPolicy, true);
+  assert.equal(approvedCustom.accessStatus, 'approved');
+  assert.equal(isTabAllowed('swot', approvedCustom.permissions), true);
+  assert.equal(isTabAllowed('5w2h', approvedCustom.permissions), true);
+  assert.equal(isTabAllowed('disc-diagnostic', approvedCustom.permissions), false);
+  assert.equal(isTabAllowed('pdca', approvedCustom.permissions), false);
+  assert.equal(approvedCustom.canUseAi, false);
+  assert.equal(approvedCustom.canExport, false);
+
+  // Pending user granted specific stages by admin gets those stages immediately
+  const pendingCustom = resolveEffectiveAccess({
+    isSignedIn: true,
+    emailVerified: true,
+    email: 'novo@empresa.com',
+    profileStatus: 'pending',
+    userModuleAccess: onlySwotAnd5w2h,
+  });
+  assert.equal(pendingCustom.hasCustomUserPolicy, true);
+  assert.equal(isTabAllowed('5w2h', pendingCustom.permissions), true);
+  assert.equal(isTabAllowed('disc-diagnostic', pendingCustom.permissions), false);
+
+  // Blocked user ignores custom unlocks and falls back to global policy
+  const blockedUser = resolveEffectiveAccess({
+    isSignedIn: true,
+    emailVerified: true,
+    email: 'bloqueado@empresa.com',
+    profileStatus: 'blocked',
+    userModuleAccess: FULL_ACCESS_PERMISSIONS,
+  });
+  assert.equal(blockedUser.hasCustomUserPolicy, false);
+  assert.equal(blockedUser.accessStatus, 'blocked');
+  assert.equal(isTabAllowed('5w2h', blockedUser.permissions), false);
+  assert.equal(blockedUser.canUseAi, false);
+
+  // Admin always stays fully unlocked regardless of any moduleAccess field
+  const adminRes = resolveEffectiveAccess({
+    isSignedIn: true,
+    emailVerified: true,
+    email: BOOTSTRAP_ADMIN_EMAIL,
+    profileStatus: 'approved',
+    userModuleAccess: onlySwotAnd5w2h,
+  });
+  assert.equal(adminRes.isAdmin, true);
+  assert.deepEqual(adminRes.permissions, FULL_ACCESS_PERMISSIONS);
+});
+
+
