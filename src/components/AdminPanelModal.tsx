@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  Download,
+  FileSpreadsheet,
   Lock,
   RefreshCw,
   Save,
@@ -25,6 +27,10 @@ import {
   type AccessPolicyKey,
   type StoredUserStatus,
 } from '../utils/accessControl';
+import {
+  exportAdminRegistrationsCsv,
+  exportAdminRegistrationsExcel,
+} from '../utils/adminExport';
 
 interface AdminPanelModalProps {
   isOpen: boolean;
@@ -163,7 +169,34 @@ export function AdminPanelModal({ isOpen, onClose, onNotify }: AdminPanelModalPr
     [],
   );
 
+  const totalRegistrationsCount = useMemo(() => {
+    const uids = new Set<string>();
+    users.forEach((u) => uids.add(u.uid));
+    requests.forEach((r) => uids.add(r.uid));
+    return uids.size;
+  }, [users, requests]);
+
   if (!isOpen || !isAdmin) return null;
+
+  const handleExportExcel = () => {
+    const res = exportAdminRegistrationsExcel(users, requests);
+    if (res.ok) {
+      onNotify(
+        `Planilha Excel (.xlsx) baixada com ${res.count} ${res.count === 1 ? 'cadastro' : 'cadastros'}.`,
+      );
+    } else {
+      onNotify(
+        `Planilha CSV baixada como alternativa (${res.count} ${res.count === 1 ? 'cadastro' : 'cadastros'}).`,
+      );
+    }
+  };
+
+  const handleExportCsv = () => {
+    const res = exportAdminRegistrationsCsv(users, requests);
+    onNotify(
+      `Planilha CSV (.csv) baixada com ${res.count} ${res.count === 1 ? 'cadastro' : 'cadastros'}.`,
+    );
+  };
 
   const handleReview = async (req: AccessRequestRecord, decision: 'approved' | 'rejected') => {
     setBusyUid(req.uid);
@@ -305,6 +338,27 @@ export function AdminPanelModal({ isOpen, onClose, onNotify }: AdminPanelModalPr
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={loading || totalRegistrationsCount === 0}
+              onClick={handleExportExcel}
+              title="Baixar planilha Excel (.xlsx) com todos os cadastros e pedidos"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800/80 rounded-lg transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Baixar Excel</span>
+              <span className="sm:hidden">Excel</span>
+            </button>
+            <button
+              type="button"
+              disabled={loading || totalRegistrationsCount === 0}
+              onClick={handleExportCsv}
+              title="Baixar planilha CSV (.csv) com todos os cadastros"
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5 shrink-0" />
+              <span>CSV</span>
+            </button>
             <button
               type="button"
               disabled={loading}

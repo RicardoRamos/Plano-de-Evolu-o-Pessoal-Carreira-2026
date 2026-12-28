@@ -354,7 +354,7 @@ export function AuthAccessProvider({ children }: { children: ReactNode }) {
       const usersQuery = query(
         collection(db, 'users'),
         orderBy('updatedAt', 'desc'),
-        limit(100),
+        limit(500),
       );
       const usersSnap = await getDocs(usersQuery);
       const users = usersSnap.docs.map((d) => d.data() as UserAccessRecord);
@@ -362,7 +362,7 @@ export function AuthAccessProvider({ children }: { children: ReactNode }) {
       const reqQuery = query(
         collection(db, 'accessRequests'),
         orderBy('updatedAt', 'desc'),
-        limit(100),
+        limit(500),
       );
       const reqSnap = await getDocs(reqQuery);
       const requests = reqSnap.docs.map((d) => d.data() as AccessRequestRecord);
