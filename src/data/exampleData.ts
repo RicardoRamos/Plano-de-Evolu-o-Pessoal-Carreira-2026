@@ -173,7 +173,7 @@ export function getEmptyState(): StrategyState {
 
 export function getPersonalExampleData(): StrategyState {
   return {
-    projectName: 'Plano de Evolução Pessoal & Carreira 2026',
+    projectName: 'Plano de Evolução Pessoal & Carreira',
     swot: {
       strengths: [
         {

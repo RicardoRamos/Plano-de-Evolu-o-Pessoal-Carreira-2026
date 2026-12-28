@@ -25,6 +25,7 @@ import personalClarityImg from '../../assets/images/showcase_personal_clarity_17
 import consultativeSalesImg from '../../assets/images/showcase_consultative_sales_1797522285957.jpg';
 import { useAuthAccess } from '../../contexts/AuthAccessContext';
 import type { AppMode } from '../../types/strategy';
+import { BrandLogo } from '../BrandLogo';
 import {
   summarizeAccessPolicy,
   validateAccessRequestInput,
@@ -294,9 +295,10 @@ export function LandingPageView({
         <div className="max-w-[1200px] mx-auto h-full px-5 sm:px-8 flex items-center justify-between gap-8">
           <a
             href="#inicio"
-            className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
+            aria-label="Hub Estratégico"
+            className="inline-flex items-center shrink-0"
           >
-            Hub Estratégico
+            <BrandLogo size="md" />
           </a>
 
           <nav
@@ -1221,10 +1223,8 @@ export function LandingPageView({
       {/* QUIET FOOTER */}
       <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 py-8">
         <div className="max-w-[1200px] mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-display font-bold text-slate-900 dark:text-slate-100">
-              Hub Estratégico
-            </span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <BrandLogo size="sm" />
             <span aria-hidden="true">·</span>
             <span>Guia Prático · DISC · SPIN · SWOT · 5W2H · PDCA</span>
           </div>

@@ -31,6 +31,7 @@ import { AccessGateModal } from './components/AccessGateModal';
 import { Action5W2HView } from './components/Action5W2HView';
 import { ActionModal, type ActionFormData } from './components/ActionModal';
 import { AdminPanelModal } from './components/AdminPanelModal';
+import { BrandLogo } from './components/BrandLogo';
 import { ConfirmModal, type ConfirmDialogState } from './components/ConfirmModal';
 import { DashboardView } from './components/DashboardView';
 import { LandingPageView } from './components/landing/LandingPageView';
@@ -306,6 +307,9 @@ function loadInitialState(mode: AppMode): StrategyState {
     if (saved) {
       const parsed = JSON.parse(saved) as StrategyState;
       if (parsed && parsed.swot && Array.isArray(parsed.actions)) {
+        if (parsed.projectName === 'Plano de Evolução Pessoal & Carreira 2026') {
+          return { ...parsed, projectName: 'Plano de Evolução Pessoal & Carreira' };
+        }
         return parsed;
       }
     }
@@ -1460,16 +1464,9 @@ export default function App() {
 
   const renderSidebarContent = () => (
     <div className="flex flex-col h-full bg-white dark:bg-slate-900">
-      {/* Brand Wordmark */}
-      <div className="h-16 px-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
-            <Grid2x2 className="w-4 h-4" />
-          </div>
-          <span className="font-display text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap truncate">
-            Hub Estratégico
-          </span>
-        </div>
+      {/* Brand Logo */}
+      <div className="h-16 px-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+        <BrandLogo size="md" />
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
