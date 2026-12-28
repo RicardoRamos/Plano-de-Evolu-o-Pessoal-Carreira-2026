@@ -6,7 +6,7 @@ const env = import.meta.env;
 
 const firebaseConfig = {
   apiKey: env.VITE_FIREBASE_API_KEY || 'AIzaSyBkSBCxJ-sZ2Q6wwSIG1vEU63BA4SL9cR0',
-  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || 'gen-lang-client-0632848350.firebaseapp.com',
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || 'hubestrategico.web.app',
   projectId: env.VITE_FIREBASE_PROJECT_ID || 'gen-lang-client-0632848350',
   storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || 'gen-lang-client-0632848350.firebasestorage.app',
   messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || '935555519340',
